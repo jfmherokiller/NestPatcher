@@ -101,6 +101,10 @@ TN_AzraNoCock_v3.1.mod
 TN_AzraNoCock_v3.1.js
 TN_RealBeaks_v3.2.mod
 TN_RealBeaks_v3.2.js
+<<<<<<< HEAD
 TN_InventorySize_v3.2.mod
 TN_InventorySize_v3.2.js
 TN_SecondAccessory_v1.0.mod
+=======
+TN_DevTools_v3.2.mod
+>>>>>>> devtools
