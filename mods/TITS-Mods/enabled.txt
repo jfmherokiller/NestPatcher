@@ -121,3 +121,4 @@ TN_UnlockedPerks_v3.2.js
 TN_HideNudity_v3.2.js
 TN_AnusAsVagina_v3.2.mod
 TN_AnusAsVagina_v3.2.js
+TN_CharacterPresets_v3.2.js
