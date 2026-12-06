@@ -10,14 +10,24 @@
      goes through it (fur color, eyes, skin, legs, tail).
    - The first dose saves your body as it was (flags.TN_PRESET_SNAPSHOT); "Revert Body" in the
      mod menu puts those parts back.
+   - Markings (two-tone fur, e.g. Fox's white muzzle/chest/tail tip): the game has no field for
+     them, so they're stored in flags.TN_PRESET_MARKINGS and shown by one line in Appearance,
+     added by TN_CharacterPresets_v3.2.mod (window.tnPresetMarkings). Without the .mod they're
+     simply not described.
+   - Personality voice (PLACEHOLDER, opt-in): when a preset's look is complete the vial offers the
+     character's voice in the back of Steele's head. Accepting sets flags.TN_PRESET_VOICE; the
+     voice then comments as an aside (only on vial doses for now; window.tnPresetVoice(trigger)
+     is the entry point later hooks will call). Turn it off any time in the mod menu.
    - Getting a vial: TN Mod Settings / Android Mods > "Character Presets" > "Get <name> vial"
      (a test source until a shop sells them).
    - Items: TnPreset_<id> (e.g. TnPreset_fox_mccloud), a PILL.
    - Flags: TN_PRESET (last preset used), TN_PRESET_DOSES (doses taken),
-     TN_PRESET_SNAPSHOT (the pre-TF body as JSON).
+     TN_PRESET_SNAPSHOT (the pre-TF body as JSON), TN_PRESET_MARKINGS (JSON {color, areas}),
+     TN_PRESET_VOICE (id of the active voice), TN_PRESET_VOICE_OFFERED (ids already offered).
    - Used while the mod is off, a vial stays in your bag.
    - Text is PLACEHOLDER for now; real original writing comes later.
-   No .mod needed: the items register through the game's class registry (window.Serialization). */
+   The items register through the game's class registry (window.Serialization); the .mod only adds
+   the Appearance line. */
 (function () {
     "use strict";
     if (window.tnPresets) return;
@@ -49,10 +59,28 @@
                 { part: "eyes", type: "TYPE_VULPINE", color: "green" },
                 { part: "arms", type: "TYPE_VULPINE", flags: ["FLAG_FURRED", "FLAG_PAWS"] },
                 { part: "legs", type: "TYPE_VULPINE", flags: ["FLAG_DIGITIGRADE", "FLAG_PAWS", "FLAG_FURRED"] },
-                { part: "hair", color: "orange" }
+                { part: "hair", color: "orange" },
+                // two-tone fur: areas are "muzzle", "chest", "belly", "tail tip", "hands", "feet"
+                { part: "markings", color: "white", areas: ["muzzle", "chest", "tail tip"] }
             ],
-            // Not stored by the game yet: needs an Appearance hook (.mod) in a later version.
-            markings: "white fur on the muzzle, chest and tail tip",
+            // PLACEHOLDER personality card. Lines are grouped by trigger; one is picked at random.
+            // Original lines in the character's spirit (a calm, steady squadron leader), never quoted.
+            voice: {
+                name: "the pilot",
+                style: "calm, steady, encouraging; a leader who looks out for his wingmates",
+                leaning: "Nice",
+                lines: {
+                    offer: ["PLACEHOLDER: Steady. You've got the look down, but a pilot is more than the fur. Want a wingmate in there with you?"],
+                    accept: ["PLACEHOLDER: Good. I'll keep my comments short and my eyes open. You fly; I'll watch your six."],
+                    decline: ["PLACEHOLDER: Understood. Clear skies, then."],
+                    dose: [
+                        "PLACEHOLDER: Another one? We're already flight-ready, partner.",
+                        "PLACEHOLDER: Easy on those. Save the credits for fuel."
+                    ],
+                    appearance: ["PLACEHOLDER: Somewhere at the back of your mind, a calm, steady voice is keeping you company."],
+                    removed: ["PLACEHOLDER: Copy that. Signing off. Take care of yourself out there."]
+                }
+            },
             done: "PLACEHOLDER: You check yourself over. Orange fur, white muzzle and chest, green eyes, a long fox tail: the look is complete. It is still your face looking back, though: you are Steele, just in a very convincing costume."
         }
     };
@@ -77,6 +105,12 @@
         if (typeof pc[fn] !== "function") return true;
         return P(function () { return pc[fn](value) !== false; }, true);
     }
+    function listText(a) {
+        a = (a || []).slice();
+        if (a.length < 2) return a.join("");
+        return a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+    }
+    function getMarkings() { return P(function () { return JSON.parse(flags().TN_PRESET_MARKINGS); }, null); }
     function sameList(a, b) {
         a = (a || []).slice().sort(); b = (b || []).slice().sort();
         return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
@@ -149,6 +183,18 @@
                 return "PLACEHOLDER: Your legs reshape into digitigrade fox legs with padded paws.";
             }
         },
+        markings: {
+            done: function (pc, t) {
+                var m = getMarkings();
+                return !!m && m.color === t.color && sameList(m.areas, t.areas);
+            },
+            // markings sit on fur: wait until the skin is fur
+            can: function (pc) { return pc.skinType === G("SKIN_TYPE_FUR"); },
+            apply: function (pc, t) {
+                flags().TN_PRESET_MARKINGS = JSON.stringify({ color: t.color, areas: t.areas.slice() });
+                return "PLACEHOLDER: Patches of your fur fade to " + t.color + ": " + listText(t.areas) + ".";
+            }
+        },
         hair: {
             done: function (pc, t) { return pc.hairColor === t.color; },
             can: function () { return true; },
@@ -168,6 +214,7 @@
         if (f.TN_PRESET_SNAPSHOT) return;
         var s = {};
         SNAP_FIELDS.forEach(function (k) { var v = pc[k]; s[k] = Array.isArray(v) ? v.slice() : v; });
+        s._markings = f.TN_PRESET_MARKINGS || null;
         f.TN_PRESET_SNAPSHOT = JSON.stringify(s);
     }
     function hasSnapshot() { return !!P(function () { return flags().TN_PRESET_SNAPSHOT; }, null); }
@@ -176,6 +223,7 @@
         var s = P(function () { return JSON.parse(f.TN_PRESET_SNAPSHOT); }, null);
         if (!pc || !s) return false;
         SNAP_FIELDS.forEach(function (k) { if (k in s) pc[k] = Array.isArray(s[k]) ? s[k].slice() : s[k]; });
+        if (s._markings) f.TN_PRESET_MARKINGS = s._markings; else delete f.TN_PRESET_MARKINGS;
         delete f.TN_PRESET_SNAPSHOT;
         f.TN_PRESET = undefined;
         f.TN_PRESET_DOSES = 0;
@@ -202,6 +250,79 @@
         return out;
     }
 
+    // ---------------------------------------------------------------------------
+    // Appearance line (called by the .mod hook after the face paragraph)
+    // ---------------------------------------------------------------------------
+    var AREA_NEEDS = {
+        muzzle: function (pc) { return P(function () { return pc.hasMuzzle(); }, false); },
+        "tail tip": function (pc) { return pc.tailCount > 0; }
+    };
+    function markingsLine(creature) {
+        var pc = pcx();
+        if (!pc || creature !== pc || !active()) return "";
+        var m = getMarkings();
+        if (!m || pc.skinType !== G("SKIN_TYPE_FUR")) return "";
+        var areas = (m.areas || []).filter(function (a) { return !AREA_NEEDS[a] || AREA_NEEDS[a](pc); }).map(function (a) {
+            return a === "tail tip" ? (pc.tailCount > 1 ? "the tips of your tails" : "the tip of your tail") : "your " + a;
+        });
+        if (!areas.length) return "";
+        var line = " Your " + pc.furColor + " fur gives way to " + m.color + " on " + listText(areas) + ".";
+        var v = voiceOf(f0("TN_PRESET_VOICE"));
+        if (v) line += " " + pick(v.lines.appearance);
+        return line;
+    }
+    function f0(k) { return P(function () { return flags()[k]; }, undefined); }
+
+    // ---------------------------------------------------------------------------
+    // Personality voice (PLACEHOLDER layer, opt-in, removable)
+    // ---------------------------------------------------------------------------
+    function voiceOf(id) { return id && PRESETS[id] && PRESETS[id].voice || null; }
+    function pick(list) { return list && list.length ? list[Math.floor(Math.random() * list.length)] : ""; }
+    function aside(text) {
+        return text ? '\n\n<span style="font-style:italic;color:#7fb2e5">' + text + "</span>" : "";
+    }
+    // For later hooks (combat, rooms, NPCs): returns the aside HTML or "".
+    function voiceLine(trigger) {
+        if (!active()) return "";
+        var v = voiceOf(f0("TN_PRESET_VOICE"));
+        return v ? aside(pick(v.lines[trigger])) : "";
+    }
+    function offered(id) { return (f0("TN_PRESET_VOICE_OFFERED") || "").split(",").indexOf(id) >= 0; }
+    function markOffered(id) {
+        var f = flags(), l = (f.TN_PRESET_VOICE_OFFERED || "").split(",").filter(Boolean);
+        if (l.indexOf(id) < 0) l.push(id);
+        f.TN_PRESET_VOICE_OFFERED = l.join(",");
+    }
+    function backToInventory() { window.showInventory({ force: true }); }
+    function offerVoice(id) {
+        var v = voiceOf(id);
+        markOffered(id);
+        window.output(aside(pick(v.lines.offer)));
+        window.output("\n\nPLACEHOLDER: The thought feels like someone else's. You could let it stay, as " + v.name + " in the back of your head, or let it fade.");
+        window.clearMenu();
+        window.addButton(0, "Let It Stay", function () {
+            window.clearOutput();
+            flags().TN_PRESET_VOICE = id;
+            window.output("PLACEHOLDER: You let the thought settle in." + aside(pick(v.lines.accept)) +
+                "\n\n(You can send the voice away any time: mod menu > Character Presets.)");
+            window.clearMenu(); window.addButton(0, "Next", backToInventory);
+        }, "Let It Stay", "Keep the character's voice in your head. Removable from the mod menu.");
+        window.addButton(1, "Let It Fade", function () {
+            window.clearOutput();
+            window.output("PLACEHOLDER: You shake the thought off." + aside(pick(v.lines.decline)));
+            window.clearMenu(); window.addButton(0, "Next", backToInventory);
+        }, "Let It Fade", "No voice. It won't be offered again for this preset.");
+    }
+    function removeVoice() {
+        var f = flags(), v = voiceOf(f.TN_PRESET_VOICE);
+        if (!v) return false;
+        delete f.TN_PRESET_VOICE;
+        lastVoiceBye = pick(v.lines.removed);
+        return true;
+    }
+    var lastVoiceBye = "";
+
+    // Returns false if the vial was not used, "menu" if it set its own buttons, true otherwise.
     function drink(id) {
         var preset = PRESETS[id], pc = pcx(), f = flags();
         window.clearOutput();
@@ -219,8 +340,10 @@
         if (r.complete && r.messages.length) window.output("\n\n" + preset.done);
         else if (r.complete) window.output("\n\nPLACEHOLDER: The serum fizzles out. There's nothing left for it to change.");
         else if (!r.messages.length) window.output("\n\nPLACEHOLDER: Nothing happens. Something about your body is resisting the change.");
+        if (f.TN_PRESET_VOICE) window.output(voiceLine("dose"));
         dbg(id + " dose " + f.TN_PRESET_DOSES + ": " + r.messages.length + " changes, blocked [" + r.blocked.join(", ") + "], complete " + r.complete);
         P(function () { window.processTime(2); });
+        if (r.complete && preset.voice && !f.TN_PRESET_VOICE && !offered(id)) { offerVoice(id); return "menu"; }
         return true;
     }
 
@@ -289,8 +412,9 @@
                     window.output("They don't seem interested in the vial.");
                     return false;
                 }
-                if (drink(id)) P(function () { target.inventory.removeItemByClass(TnPresetVial, 1); });
-                return false; // the game adds a Next button
+                var used = drink(id);
+                if (used) P(function () { target.inventory.removeItemByClass(TnPresetVial, 1); });
+                return used === "menu"; // false: the game adds a Next button
             }
         }
         Object.defineProperty(TnPresetVial, "name", { value: cls });
@@ -343,6 +467,8 @@
         var cur = f.TN_PRESET && PRESETS[f.TN_PRESET];
         var s = cur ? "Current preset: " + cur.name + " (" + (Number(f.TN_PRESET_DOSES) || 0) + " doses)." : "No preset in use.";
         s += hasSnapshot() ? " Your original body is saved." : "";
+        var v = voiceOf(f.TN_PRESET_VOICE);
+        s += v ? "\nVoice: " + PRESETS[f.TN_PRESET_VOICE].name + " (" + v.name + ") is with you." : "";
         return s;
     }
     function register() {
@@ -360,11 +486,17 @@
                     html += '<button type="button" data-mod-act="give:' + id + '">Get ' + PRESETS[id].name + " vial</button>";
                 });
                 if (hasSnapshot()) html += '<button type="button" data-mod-act="revert">Revert Body</button>';
+                if (voiceOf(P(function () { return flags().TN_PRESET_VOICE; }, null))) html += '<button type="button" data-mod-act="voice-off">Send the Voice Away</button>';
+                var cur = P(function () { return flags().TN_PRESET; }, null);
+                if (cur && voiceOf(cur) && offered(cur) && !P(function () { return flags().TN_PRESET_VOICE; }, null))
+                    html += '<button type="button" data-mod-act="voice-on">Invite ' + PRESETS[cur].name + "'s Voice</button>";
                 return html;
             },
             onAct: function (act) {
                 act = String(act || "");
                 if (act.indexOf("give:") === 0) lastNote = give(act.slice(5));
+                else if (act === "voice-off") lastNote = removeVoice() ? "The voice is gone. Its last words: " + lastVoiceBye : "No voice to send away.";
+                else if (act === "voice-on") { var c = flags().TN_PRESET; if (voiceOf(c)) { flags().TN_PRESET_VOICE = c; lastNote = "The voice is back."; } }
                 else if (act === "revert") lastNote = revert() ? "Your body is back to how it was before the first vial." : "No saved body to restore.";
                 return true;
             }
@@ -377,6 +509,9 @@
         if (tries < 240) setTimeout(function () { waitForModMenu(tries + 1); }, 500);
     })(0);
 
+    window.tnPresetMarkings = function (creature) { return P(function () { return markingsLine(creature); }, ""); };
+    window.tnPresetVoice = function (trigger) { return P(function () { return voiceLine(trigger); }, ""); };
+
     window.tnPresets = {
         presets: PRESETS,
         // for testing from the console
@@ -384,6 +519,7 @@
         _drink: drink,
         _step: function (id) { return step(pcx(), PRESETS[id], PER_DOSE); },
         _revert: revert,
+        _removeVoice: removeVoice,
         _items: function () { ensureItems(); return items; }
     };
     dbg("loaded");
