@@ -71,6 +71,15 @@ and macOS, where the game can't easily be patched in place.
     the game's own handler, with Range support.
   - The game's `main.js` runs from the last selection's build when that build is current, else
     from the clean copy.
+- [x] **Import mods (desktop).** The list's **Import mods** opens the system file picker
+  (`dialog.showOpenDialog`, from the main process, so it needs no page privileges) and copies
+  `.mod`/`.js` files, an `enabled.txt`, or a mod-pack `.zip` (its `backup/`, `logs/`, `guides/` and
+  `__MACOSX/` skipped) into `<userData>/tn-loader/imports/`, like the Android loader's Import. Those
+  files join the mods folder's and replace any with the same name; an imported `enabled.txt` wins
+  over the folder's. The worker gets their paths through `engine.build({ modPath })`, and the cache
+  key hashes whichever copy is used, so a changed import gets a fresh build. This is what lets the
+  AppImage and the Mac app, whose own `resources/nestmods` is read-only, take new mods. **Remove
+  imported mods** deletes only that folder (after a confirmation).
 - [x] **Mod order** follows `enabled.txt`, including commented-out entries' places; unlisted mods
   come after, alphabetically.
 - [x] **Installer (`install.js`).** It changes only package.json `"main"` and restores it
@@ -93,7 +102,7 @@ The game runs in a WebView from `assets/www`, served at `https://localhost`. Plu
 save-dialog, screen-orientation. There's no main process to hook, so everything happens in the
 page:
 
-- **The APK (`make_apk.py`):**
+- **The APK (`make_apk.js`):**
   - It copies every entry raw (same compressed bytes) and drops the old signature files.
   - It replaces `index.html`: the game's `<script src>` tags are removed and recorded in
     `tn-loader/game.json`, and `ui.js`, `engine.js` and `android-loader.js` load after
@@ -123,7 +132,7 @@ page:
 
 ## Tested: Android (0.9.169 APK)
 
-Test setup: the APK built by `make_apk.py`, its `www` served on `localhost` in an Electron 45
+Test setup: the APK built by `make_apk.py` (`make_apk.js` writes the same bytes), its `www` served on `localhost` in an Electron 45
 window at phone size. Cordova's native side was replaced by a test-only stub that answers
 `cordova.js`'s bridge, fires `deviceready`, and fakes the data folder. The unmodified APK files
 needed that stub too to get past "Loading modules...". The stub is never put in an APK.
