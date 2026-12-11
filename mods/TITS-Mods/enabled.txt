@@ -126,8 +126,8 @@ TN_StackEmAnyCocks_v3.2.mod
 TN_HideNudity_v3.2.js
 TN_AnusAsVagina_v3.2.mod
 TN_AnusAsVagina_v3.2.js
-TN_CharacterPresets_v3.2.js
-TN_CharacterPresets_v3.2.mod
+TN_CharacterPresets_v3.3.js
+TN_CharacterPresets_v3.3.mod
 TN_QuestHelper_v3.2.mod
 TN_QuestHelper_v3.2.js
 TN_Reputation_v3.2.js

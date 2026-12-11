@@ -1,80 +1,128 @@
-# Character Presets (Modv3.2)
+# Character Presets (Modv3.3)
 
-`TN_CharacterPresets_v3.2.js` adds **look-alike vials**: each one reshapes Steele's body, a few
+`TN_CharacterPresets_v3.3.js` adds **look-alike vials**: each one reshapes Steele's body, a few
 parts at a time, toward a character's look. You stay Steele; it's a very good costume. The first
-preset is **Fox McCloud** (a fox look-alike). Use both files: `TN_CharacterPresets_v3.2.js` (the
-vials, menu and voice) and `TN_CharacterPresets_v3.2.mod` (one Appearance line for fur markings).
-Without the `.mod` everything works except that the markings aren't described.
+preset is **Fox McCloud**. Use both files: `TN_CharacterPresets_v3.3.js` (vials, outfit, voice,
+menu) and `TN_CharacterPresets_v3.3.mod` (the game hooks). Without the `.mod`, the vials, outfit
+and menu still work, but Jade doesn't sell them, Appearance shows no markings, the voice only
+speaks on vials, and the mind layer does nothing.
 
-This is the first working example of the preset engine. **The text is placeholder** for now.
+Every layer past the body is optional and can be turned off or undone.
 
-## Getting a vial
+## Getting the vial and the outfit
 
-For now the vials come from the mod menu (a shop comes later):
+- **Jade's shop** (Tavros, the furry-splice shop) sells the Fox McCloud vial, the **pilot's
+  flight jacket** and the **pilot's scarf and headset** once you're level 4 (the same level she
+  starts selling Foxfire).
+- For testing: **TN Mod Settings** (desktop) or **Android Mods** > **Character Presets** >
+  **Get Fox McCloud vial** / **Get Fox McCloud outfit**.
 
-1. Load a save.
-2. Open **TN Mod Settings** (desktop) or **Android Mods**, then **Character Presets**.
-3. Press **Get Fox McCloud vial**. It goes into your inventory (if there's room).
+## The body
 
-## Using it
+Use the vial (**FoxLook**) from your inventory. Each one makes up to **3 changes**, in this order:
 
-1. Open your **Inventory**, pick **FoxLook** and **Use** it.
-2. Each vial makes up to **3 changes**, in this order: fox ears, one long bushy fox tail, fur,
-   orange fur color, a fox muzzle, green fox eyes, furred arms with paw pads, digitigrade fox legs
-   with paws, orange hair, and white markings on the muzzle, chest and tail tip.
-3. Four vials take a plain human all the way. After that, a vial does nothing.
+1. fox ears, one long bushy fox tail, fur
+2. orange fur, a fox muzzle, green fox eyes
+3. furred arms with paw pads, digitigrade fox legs, orange hair
+4. white markings on the muzzle, chest and tail tip
+5. build: height toward 5'6"-5'11", lean and toned (a third of the way per dose, so very tall or
+   very heavy characters take a few doses)
+6. each cock becomes a fox cock (sheath, tapered red shaft, knot), one per change
+7. each pussy becomes a fox pussy, one per change
 
-## Markings
+A plain human takes about five vials. Once everything matches, the vial does nothing more.
 
-The game has no place for two-tone fur, so the mod keeps the markings itself. Once you have
-them, **Appearance** adds a line after your face, e.g. *"Your orange fur gives way to white on
-your muzzle, your chest and the tip of your tail."* The line only shows while you have fur, and
-leaves out parts you don't have (no muzzle, no tail).
-
-## The voice (optional, placeholder)
-
-When the look is complete, the vial offers the character's **voice**: a calm presence in the
-back of Steele's head. Pick **Let It Stay** or **Let It Fade**. It's offered once per preset.
-
-- With the voice on, it comments as an *italic aside* when you drink another vial, and Appearance
-  mentions it. More moments (combat, places, people) come later.
-- It never takes over: it's only commentary. You stay Steele.
-- **Send the Voice Away** in the mod menu removes it; **Invite ... Voice** brings it back if you
-  turned it down.
-
-## Rules it follows
-
-- **The game's own TF locks still apply.** If something about your body blocks a change (the
-  game's tail, skin, fur color, eye or leg locks), that change is skipped and the vial moves on to
-  the next one. If nothing can change, the vial says so.
+- **The game's own TF locks still apply.** Anything the game blocks (tail, skin, fur color,
+  eyes, legs, height, tone, thickness, synthetic or goo genitals) is skipped.
 - It leaves **parasite tails** and **tail genitals** alone.
-- If the mod is turned off in the menu, using a vial does nothing and the vial stays in your bag,
-  and the markings line and voice go quiet.
+- **Foxfire / Frostfire** still running on your character keep changing your tails and hair
+  color on their own, and can undo some of the preset.
+- **Revert Body** (mod menu) restores everything the vials changed, genitals and build included,
+  to how it was before the first vial.
 
-## Turning it back
+**Markings:** the game has no two-tone fur, so the mod keeps them. **Appearance** adds a line
+after your face, e.g. *"Your orange fur gives way to white on your muzzle, your chest and the tip
+of your tail."* (only while you have fur).
 
-The first vial saves your body as it was. **Revert Body** in the mod menu puts back every part
-the vials can change (ears, tail, skin, fur, face, eyes, arms, legs, hair, markings). It doesn't
-remove the voice (that has its own button). Using a vial
-afterwards saves your body again first.
+## The outfit
 
-## Not in this version yet
+- **Pilot's flight jacket** (armor): defense 5, evasion 4, sexiness 2, crit 1, resolve 1.
+- **Pilot's scarf and headset** (accessory): evasion 2, crit 2, sexiness 1, +10% freezing
+  resistance.
 
-- His **outfit** (flight jacket, scarf...) as wearable items.
-- A shop that sells the vials.
-- Real writing for all the messages and the voice, and more moments for the voice to speak.
+Plain wearables: put them on and take them off like any other gear (unless the mind layer locks
+them, below).
+
+## The voice (optional)
+
+When the look is complete, the vial offers the character's **voice**: a calm pilot at the back of
+Steele's head. Pick **Let It Stay** or **Let It Fade**.
+
+With the voice on it comments, as an *italic aside*, when you drink a vial, start a fight, win or
+lose one, sleep and fly somewhere. **Voice chatter** (mod menu: Off / Rare / Some / Often) sets
+how often. On its own the voice never changes anything; it's only commentary.
+
+- **Send the Voice Away** removes it (and resets the mind layer).
+- **Invite ... Voice** brings it back if you turned it down.
+
+## The mind layer (optional, off by default)
+
+Turn **Mind layer** on in the mod menu. It needs the voice. A hidden **meter** (shown in the mod
+menu, and as a vague hint in Appearance) then grows:
+
+- every night you sleep (+4, +6 while you wear the whole outfit), every vial you drink (+3), and
+  every fight you win (+1);
+- it goes down when you **Push Back** (mod menu, once a day; a willpower check: -10, or -3 if it
+  fails) and when you resist a night shift.
+
+What the meter does:
+
+| Meter | Effect |
+|---|---|
+| 25+ | **Night shifts**: some nights the pilot takes over while you sleep and finishes your look (2 changes). You may resist (willpower). |
+| 50+ | **Locks**: cruel choices (the ones that would make you Hard) show up disabled, with a line from the voice. Never Leave/Back/Next, never the last slot, never a choice that can also go another way. |
+| 60+ | The **outfit** can't be taken off while you wear it. |
+| 75+ | Night shifts also **put the outfit on** you if it's in your bag. |
+| 100 | The **end state** (below), once your look is complete. |
+
+What happened overnight is shown as a short wake-up scene the next time you're back at the
+normal game screen (this also works when someone shares your bed).
+
+**End state** (mod menu):
+
+- **Voice only** (default): nothing more happens at 100.
+- **Final form**: you *become* Fox McCloud and play goes on. You gain the **Imprinted** perk,
+  +2 Reflexes and +2 Aim, your personality moves toward Nice, the voice merges into you, and
+  cruel choices and the outfit stay locked. From here on the text treats you as the character.
+  **Undo the Imprint** in the mod menu reverses it exactly.
+- **Takeover bad end**: the pilot takes over for good, told from his side; GAME OVER.
+
+**Warn me first** (on by default) shows one last scene before either ending: **Hold On** (back to
+85, no warning next time), **Purge** (the voice and meter are gone) or **Let Go**.
+
+Night shifts and locks each have their own off switch.
+
+## When the mod is turned off
+
+Vials do nothing and stay in your bag; the markings line, voice, locks and night events go quiet.
+Outfit pieces stay ordinary gear.
 
 ## For modders
 
-- Presets are data (`PRESETS` in the `.js`): a list of part targets using the game's own
-  constants (`TYPE_VULPINE`, `FLAG_FURRED`...). A new character is a new entry; each preset gets
-  its own item class, `TnPreset_<id>`.
-- Markings are a part like any other: `{part: "markings", color, areas: ["muzzle", "chest",
-  "tail tip", ...]}`. The `.mod` calls `window.tnPresetMarkings(creature)` after the face paragraph.
-- Voice: `voice: {name, style, leaning, lines: {offer, accept, decline, dose, appearance,
-  removed}}`, one line picked at random per trigger. Later hooks call
-  `window.tnPresetVoice("<trigger>")`, which returns the aside HTML or "".
-- Flags: `TN_PRESET` (last preset used), `TN_PRESET_DOSES`, `TN_PRESET_SNAPSHOT` (the saved body,
-  as JSON), `TN_PRESET_MARKINGS`, `TN_PRESET_VOICE`, `TN_PRESET_VOICE_OFFERED`.
-- Console: `tnPresets._give("fox_mccloud")`, `tnPresets._drink("fox_mccloud")`,
-  `tnPresets._revert()`.
+- A preset is data (`PRESETS` in the `.js`): `parts` (game constants like `TYPE_VULPINE`,
+  `FLAG_FURRED`; extra parts `markings`, `build` with ranges, `cock`, `vagina`), `text` (one
+  function per part, optional), `item`, `outfit` (pieces with slot and stats), `shop`
+  (`{jade: {level}}`), `voice` (lines per trigger, plain or `{low, high, final}`; `locks`),
+  `milestones`, night texts, `final` and `takeover`. A new character is a new entry; classes are
+  `TnPreset_<id>` and `TnOutfit_<id>_<key>`.
+- `.mod` hooks call `window.tnPresetMarkings(creature)`, `tnPresetShop(shopId, list)`,
+  `tnPresetEvent(trigger, outFn)` (combatStart/combatWin/combatLoss/fly), `tnPresetSleep()`
+  (start of `sleepHeal()`), `tnPresetWake()` (start of `mainGameMenu()`) and
+  `tnPresetLock(slot, caption, fn)` (start of `ui.addButton`).
+- Flags: `TN_PRESET`, `TN_PRESET_DOSES`, `TN_PRESET_SNAPSHOT`, `TN_PRESET_MARKINGS`,
+  `TN_PRESET_VOICE`, `TN_PRESET_VOICE_OFFERED`, `TN_PRESET_RATE`, `TN_PRESET_MIND`,
+  `TN_PRESET_NIGHT`, `TN_PRESET_LOCKS`, `TN_PRESET_CAP`, `TN_PRESET_WARN`, `TN_PRESET_DOM`,
+  `TN_PRESET_MILESTONE`, `TN_PRESET_WARNED`, `TN_PRESET_PUSH_DAY`, `TN_PRESET_LAST_SLEEP`,
+  `TN_PRESET_WAKE`, `TN_PRESET_END`, `TN_IMPRINT_FINAL`, `TN_IMPRINT_STATS`.
+- Console: `tnPresets._give(id)`, `_giveOutfit(id)`, `_drink(id)`, `_revert()`, `_dom(n)`,
+  `_final(id)`, `_undoFinal()`, `_takeover(id)`.
