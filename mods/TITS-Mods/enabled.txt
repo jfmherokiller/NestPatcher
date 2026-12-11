@@ -110,7 +110,7 @@ TN_RealBeaks_v3.2.js
 DEVToolsAndroid_v3.2.js
 TN_InventorySize_v3.2.mod
 TN_InventorySize_v3.2.js
-TN_SecondAccessory_v1.0.mod
+TN_SecondAccessory_v3.2.mod
 TN_DevTools_v3.2.mod
 TN_UnlockedPerks_v3.2.mod
 TN_UnlockedPerks_v3.2.js
