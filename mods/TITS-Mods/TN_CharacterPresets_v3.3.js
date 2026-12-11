@@ -1121,38 +1121,86 @@
     // Mod menu
     // ---------------------------------------------------------------------------
     var lastNote = "";
+    // The TN menus pull every <button> out of a page into one row at the bottom, so buttons are
+    // only used for actions; settings are checkboxes and dropdowns that stay next to their labels.
+    // The page body is white-space:pre-line: build it without stray newlines.
+    function ensureStyle() {
+        if (document.getElementById("tnPresetStyle")) return;
+        var st = document.createElement("style");
+        st.id = "tnPresetStyle";
+        st.textContent = ".tnPS{max-width:640px;white-space:normal;}"
+            + ".tnPS h4{margin:1.1em 0 0.3em;font-size:1.05em;border-bottom:1px solid var(--paleColor,#53677B);padding-bottom:0.2em;}"
+            + ".tnPSStatus{margin:0.4em 0 0.6em;padding:0.4em 0.7em;border-left:0.2em solid var(--highlightColor,#8D31B0);}"
+            + ".tnPSNote{margin:0.2em 0 0.4em 1.9em;opacity:0.8;font-size:0.95em;}"
+            + ".tnPSRow{display:flex;align-items:center;gap:0.7em;margin:0.5em 0 0.1em;}"
+            + ".tnPSRow select{font-size:1em;padding:0.15em 0.3em;}"
+            + ".tnPSCheck{cursor:pointer;font-weight:bold;}"
+            + ".tnPSCheck input{appearance:none;-webkit-appearance:none;width:1.2em;height:1.2em;margin:0;flex:0 0 auto;border:0.12em solid var(--paleColor,#53677B)!important;border-radius:0.2em;background:var(--foregroundColorB,#2C3649)!important;}"
+            + ".tnPSCheck input:hover{border-color:var(--focusColor,#00F5EF)!important;}"
+            + ".tnPSCheck input:checked{background:var(--highlightColor,#8D31B0)!important;border-color:var(--focusColor,#00F5EF)!important;box-shadow:inset 0 0 0 0.22em var(--foregroundColorB,#2C3649);}"
+            + ".tnPSSub{margin-left:1.9em;}"
+            + ".tnPSSub.tnPSOff{opacity:0.45;pointer-events:none;}"
+            + ".tnPSActions{margin-top:1.1em;opacity:0.85;}";
+        document.head.appendChild(st);
+    }
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
     function statusHtml() {
         var f = flags();
-        if (!f || !pcx()) return "Load a save to use the presets.";
+        if (!f || !pcx()) return "Load a save to use the presets. Settings are saved in your save file.";
         var cur = f.TN_PRESET && PRESETS[f.TN_PRESET];
-        var s = cur ? "Current preset: " + cur.name + " (" + (Number(f.TN_PRESET_DOSES) || 0) + " doses)." : "No preset in use.";
-        s += hasSnapshot() ? " Your original body is saved." : "";
+        var l = [(cur ? "<b>Preset:</b> " + cur.name + " (" + (Number(f.TN_PRESET_DOSES) || 0) + " vials)" : "<b>Preset:</b> none yet") + (hasSnapshot() ? ". Your original body is saved." : ".")];
         var fin = finalId();
-        if (fin) return s + "\n<b>Final form:</b> you have become " + PRESETS[fin].name + ".";
-        var v = voiceOf(f.TN_PRESET_VOICE);
-        s += v ? "\nVoice: " + PRESETS[f.TN_PRESET_VOICE].name + " (" + v.name + ") is with you." : "";
-        if (v && mindOn()) s += "\nIts hold on you: " + domHint(dom()) + " (" + dom() + "/100).";
-        return s;
+        if (fin) l.push("<b>Final form:</b> you have become " + PRESETS[fin].name + ".");
+        else {
+            var v = voiceOf(f.TN_PRESET_VOICE);
+            l.push("<b>Voice:</b> " + (v ? PRESETS[f.TN_PRESET_VOICE].name + " (" + v.name + ") is with you." : "none."));
+            if (v && mindOn()) l.push("<b>Its hold on you:</b> " + domHint(dom()) + " (" + dom() + "/100).");
+        }
+        return l.join("<br>");
     }
-    function rowButtons(label, list, cur, prefix) {
-        var h = "\n<b>" + label + ":</b> ";
-        list.forEach(function (x) { h += '<button type="button" data-mod-act="' + prefix + x[0] + '"' + (String(cur) === String(x[0]) ? " disabled" : "") + ">" + x[1] + "</button>"; });
-        return h;
+    function check(key, on, label, note) {
+        return '<label class="tnPSRow tnPSCheck"><input type="checkbox" data-tn-ps="' + key + '"' + (on ? " checked" : "") + "><span>" + label + "</span></label>"
+            + (note ? '<div class="tnPSNote">' + note + "</div>" : "");
+    }
+    function choose(key, label, list, cur, note) {
+        var h = '<div class="tnPSRow"><span>' + label + '</span><select data-tn-ps="' + key + '">';
+        list.forEach(function (x) { h += '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? " selected" : "") + ">" + x[1] + "</option>"; });
+        return h + "</select></div>" + (note ? '<div class="tnPSNote">' + note + "</div>" : "");
     }
     function settingsHtml() {
-        var h = "\n\n<b>Settings</b> (saved per save file)";
-        h += rowButtons("Voice chatter", RATES.map(function (r) { return [r[1], r[0]]; }), rate(), "rate:");
-        h += rowButtons("Body follows the mind", [["1", "On"], ["0", "Off"]], assertOn() ? "1" : "0", "assert:");
-        h += "\n<i>While a character's mind is in you (vial voice, VR program or final form), it reshapes your body toward its own form: one change each night you sleep, two once the mind layer is at 50+.</i>";
-        h += rowButtons("Mind layer", [["1", "On"], ["0", "Off"]], mindOn() ? "1" : "0", "mind:");
-        h += "\n<i>Mind layer: needs the voice. A meter rises while you sleep, drink vials and wear the outfit; night shifts finish the look and dress you; cruel choices and the outfit lock up; the end state below happens at the top. Push Back and Send the Voice Away lower or clear it.</i>";
-        if (mindOn()) {
-            h += rowButtons("Night shifts", [["1", "On"], ["0", "Off"]], nightOn() ? "1" : "0", "night:");
-            h += rowButtons("Locks", [["1", "On"], ["0", "Off"]], locksOn() ? "1" : "0", "locks:");
-            h += rowButtons("End state", CAPS, cap(), "cap:");
-            h += rowButtons("Warn me first", [["1", "On"], ["0", "Off"]], warnOn() ? "1" : "0", "warn:");
-        }
-        return h;
+        var h = "<h4>Voice</h4>";
+        h += choose("rate", "How often it talks:", RATES.map(function (r) { return [r[1], r[0]]; }), rate(),
+            "Comments on vials, fights, sleep and flights.");
+        h += "<h4>Body</h4>";
+        h += check("assert", assertOn(), "Body follows the mind",
+            "While a character's mind is in you (vial voice, VR program or final form), it reshapes your body toward its own form: one change each night you sleep, two once the mind meter is at 50+.");
+        h += "<h4>Mind layer</h4>";
+        h += check("mind", mindOn(), "Mind layer on",
+            "Needs the voice. A meter rises while you sleep, drink vials and wear the outfit. Push Back and Send the Voice Away lower or clear it.");
+        h += '<div class="tnPSSub' + (mindOn() ? "" : " tnPSOff") + '" data-tn-ps-sub="1">';
+        h += check("night", nightOn(), "Night shifts", "From 25: some nights the character dresses you (75+) and, if Body follows the mind is off, finishes your look.");
+        h += check("locks", locksOn(), "Locks", "From 50: cruel choices are disabled. From 60: the outfit can't be taken off.");
+        h += choose("cap", "At 100:", CAPS, cap(), "Voice only: nothing more. Final form: you become the character, play goes on. Takeover: a bad end.");
+        h += check("warn", warnOn(), "Warn me first", "One last chance to hold on or purge before the end state.");
+        return h + "</div>";
+    }
+    var SETTING_FLAGS = { assert: "TN_PRESET_ASSERT", mind: "TN_PRESET_MIND", night: "TN_PRESET_NIGHT", locks: "TN_PRESET_LOCKS", warn: "TN_PRESET_WARN" };
+    function bindSettings(root) {
+        if (!root || !root.querySelectorAll) return;
+        Array.prototype.forEach.call(root.querySelectorAll("[data-tn-ps]"), function (el) {
+            var key = el.getAttribute("data-tn-ps");
+            el.addEventListener("change", function () {
+                var f = flags();
+                if (!f) return;
+                if (key === "rate") f.TN_PRESET_RATE = Number(el.value) || 0;
+                else if (key === "cap") { if (CAPS.some(function (x) { return x[0] === el.value; })) f.TN_PRESET_CAP = el.value; }
+                else if (SETTING_FLAGS[key]) f[SETTING_FLAGS[key]] = el.checked ? 1 : 0;
+                if (key === "mind") {
+                    var sub = root.querySelector("[data-tn-ps-sub]");
+                    if (sub) sub.className = "tnPSSub" + (el.checked ? "" : " tnPSOff");
+                }
+            });
+        });
     }
     function register() {
         if (window.tnModMenuActive !== true || typeof window.registerModMenu !== "function") return false;
@@ -1160,11 +1208,14 @@
             id: MOD_ID,
             name: NAME,
             author: "TN",
-            description: "Look-alike transformatives: each vial reshapes your body a few parts at a time toward a character's look (first: Fox McCloud; Jade on Tavros sells it from level 4, with his outfit and a VR imprint program). You stay Steele. Optional: the character's voice (from the vial or VR), which reshapes your body toward its own form over time, and a mind layer that can end in becoming the character.",
+            description: "Look-alike transformatives: vials (or a VR imprint) reshape you toward a character's look, first Fox McCloud. Jade on Tavros sells them from level 4. You stay Steele unless you choose otherwise below.",
             supportsToggle: true,
             onEnabledChange: function () { return true; },
             getHtml: function () {
-                var html = statusHtml() + (lastNote ? "\n\n" + lastNote : "") + "\n\n";
+                ensureStyle();
+                var html = '<div class="tnPS"><div class="tnPSStatus">' + statusHtml() + (lastNote ? "<br><i>" + esc(lastNote) + "</i>" : "") + "</div>";
+                if (flags() && pcx()) html += settingsHtml() + '<div class="tnPSActions">Actions (buttons below): get items for testing, revert your body, or deal with the voice.</div>';
+                html += "</div>";
                 Object.keys(PRESETS).forEach(function (id) {
                     html += '<button type="button" data-mod-act="give:' + id + '">Get ' + PRESETS[id].name + " vial</button>";
                     if (PRESETS[id].vr) html += '<button type="button" data-mod-act="vr:' + id + '">Get ' + PRESETS[id].name + " VR program</button>";
@@ -1179,9 +1230,9 @@
                 if (cur && voiceOf(cur) && offered(cur) && !voiceId() && !finalId())
                     html += '<button type="button" data-mod-act="voice-on">Invite ' + PRESETS[cur].name + "'s Voice</button>";
                 if (finalId()) html += '<button type="button" data-mod-act="unfinal">Undo the Imprint</button>';
-                if (flags() && pcx()) html += settingsHtml();
                 return html;
             },
+            onBind: function (root) { P(function () { bindSettings(root); }); },
             onAct: function (act) {
                 act = String(act || "");
                 var f = flags(), m;
