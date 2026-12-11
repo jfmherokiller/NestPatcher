@@ -10,8 +10,11 @@
       (flags.TN_PRESET_SNAPSHOT); "Revert Body" restores it. Costume rule: the body looks like the
       character but Steele stays Steele; the name is only on the vial and outfit.
    2. Outfit. Separate wearables (armor + accessory), sold with the vial.
-   3. Voice. Offered once the look is complete; comments on doses, combat, sleep and flights at the
-      chatter rate set in the menu.
+   3. Voice. Offered once the look is complete, or imprinted directly with the preset's VR program
+      (TnImprint_<id>, reusable, sold by Jade); comments on doses, combat, sleep and flights at the
+      chatter rate set in the menu. Rule for every imprint (vial voice, VR, final form): unless
+      "Body follows the mind" is off (flags.TN_PRESET_ASSERT = 0), the mind reshapes the body
+      toward the preset like an automatic vial: one change per night's sleep, two at mind 50+.
    4. Mind (off by default, needs the voice): a dominance meter (flags.TN_PRESET_DOM, 0-100) that
       rises with sleep, doses and wearing the outfit, and falls when Steele resists. Night shifts
       (finish the body, put the outfit on), choice locks (the card's forbidden leaning; never the
@@ -44,6 +47,14 @@
                 description: "a vial of Fox McCloud Look-Alike",
                 tooltip: "A slim vial of orange serum, capped in white, with a pair of pilot's wings stamped on the label. The fine print promises the look of a famous fox pilot, a few changes per dose: fox ears and a bushy tail, orange fur with a white muzzle, chest and tail tip, green eyes, a lean flyer's build and everything else to match. A smaller line underneath: <i>Cosmetic gene-splice. You remain yourself.</i>",
                 price: 4000
+            },
+            // VR imprint program: puts the voice in without the vial. Reusable.
+            vr: {
+                shortName: "FoxVR",
+                longName: "a VR imprint program: Fox McCloud",
+                description: "a VR imprint program of Fox McCloud",
+                tooltip: "A compact VR headset with a single program loaded: a full-immersion \"day in the life\" of a famous fox squadron leader. The box calls it a personality imprint, cosmetic and reversible. The fine print adds that an imprinted mind may, over time, expect a body to match. Reusable.",
+                price: 6000
             },
             shop: { jade: { level: 4 } },
             // Applied in this order, PER_DOSE changes at most per dose.
@@ -168,6 +179,12 @@
                     lockDialogue: ["That's not who we are.", "No. We don't kick people when they're down.", "Find another way. There's always another way."],
                     lockOutfit: ["Leave it on. It's part of us now.", "That stays."],
                     pushBack: ["Alright. I'll give you some room."],
+                    vr: ["Huh. That's a new way to meet someone. I'll keep quiet unless it matters. You fly; I'll watch your six."],
+                    assert: {
+                        low: ["Sorry. It just feels right this way.", "Don't panic. It's only fur."],
+                        high: ["Better. This is how we're supposed to look.", "Closer. You can feel it too."],
+                        final: ["There. Back the way we're meant to be."]
+                    },
                     warn: ["We're close now. Closer than I meant to get. If you want to pull back, now's the time. I won't stop you."]
                 }
             },
@@ -177,6 +194,8 @@
                 50: "More and more, the voice's opinions arrive before your own. Some choices simply feel wrong now, like flying with the safeties off. " + b("(Cruel options may be locked from here on.)"),
                 75: "You've stopped noticing where your thoughts end and the pilot's begin. Last night you woke up halfway into a flight jacket, and the only surprise was how natural it felt. " + b("(Night shifts can now dress you.)")
             },
+            vrText: "You settle the headset over your eyes and the program loads: a cockpit, a briefing room, a squadron's chatter, all of it so sharp you forget the visor within minutes. It walks you through a pilot's day from the inside: the habits, the calm, the way he checks on every wingmate before himself. Somewhere in the third hour you stop watching and start remembering.\n\nWhen you take the headset off, someone takes it off with you.",
+            assertText: "You sleep restlessly. Somewhere under the dreams the pilot's sense of himself presses outward, the way a hand fills a glove, and your body gives a little to fit it.",
             nightShiftText: "Sometime in the night your body gets up without you. You have a vague memory of steady hands, a calm hum in your head, the feeling of being looked after.",
             restText: "You sleep deeply and dream of flying: a cockpit, a squadron calling in, a planet curving away under the wings.",
             resistText: "Halfway through the night you feel it: a steady hand on your thoughts, quietly rearranging. You push back. The hand withdraws, unoffended.",
@@ -481,6 +500,8 @@
     function locksOn() { return f0("TN_PRESET_LOCKS") !== 0; }
     function warnOn() { return f0("TN_PRESET_WARN") !== 0; }
     function nightOn() { return f0("TN_PRESET_NIGHT") !== 0; }
+    // Rule for every imprint (vial voice, VR, final form): the mind reshapes the body. On by default.
+    function assertOn() { return f0("TN_PRESET_ASSERT") !== 0; }
     function cap() { return f0("TN_PRESET_CAP") || "voice"; }
     function finalId() { return f0("TN_IMPRINT_FINAL") || null; }
 
@@ -629,6 +650,19 @@
         var f = flags();
         f.TN_PRESET_WAKE = (f.TN_PRESET_WAKE ? f.TN_PRESET_WAKE + "\n\n" : "") + text;
     }
+    // An imprinted mind asserts its own form: one change per night, two at mind 50+.
+    // Returns the night's text, or "".
+    function assertBody(pc, id) {
+        var preset = PRESETS[id];
+        if (!assertOn() || !preset || isComplete(pc, preset)) return "";
+        snapshot(pc);
+        if (!f0("TN_PRESET")) flags().TN_PRESET = id;
+        var r = step(pc, preset, 1 + (mindOn() && dom() >= 50 ? 1 : 0));
+        if (!r.messages.length) return "";
+        var v = voiceOf(id);
+        return (preset.assertText ? preset.assertText + "\n\n" : "") + r.messages.join("\n\n") +
+            (r.complete ? "\n\n" + preset.done : "") + (v ? aside(line(v, "assert")) : "");
+    }
     function onSleep() {
         if (!active()) return;
         var id = voiceId(), fin = finalId(), pc = pcx(), f = flags();
@@ -637,15 +671,17 @@
         var t = now(), last = Number(f.TN_PRESET_LAST_SLEEP);
         if (t && last && t - last < 240 && t >= last) return;
         f.TN_PRESET_LAST_SLEEP = t;
-        if (fin) { if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
+        if (fin) { queue(assertBody(pc, fin)); if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
         var v = voiceOf(id), preset = PRESETS[id];
         if (!v) return;
-        if (!mindOn()) { if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
+        if (!mindOn()) { queue(assertBody(pc, id)); if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
 
         addDom(4 + (wearingOutfit(pc, id) ? 2 : 0));
         var d = dom(), text = [];
         var ms = milestones(preset);
         if (ms) text.push(ms);
+        var asserted = assertBody(pc, id);
+        text.push(asserted);
 
         if (d >= 25 && nightOn() && chance(d)) {
             var wp = P(function () { return pc.willpower() / Math.max(1, pc.willpowerMax()); }, 0.3);
@@ -659,10 +695,10 @@
                     var put = equipOutfit(pc, id);
                     if (put.length) changes.push("You wake up wearing your " + listText(put) + ". You don't remember putting " + (put.length > 1 ? "them" : "it") + " on. " + b("Your outfit has changed!"));
                 }
-                var r = step(pc, preset, NIGHT_STEPS);
+                var r = assertOn() ? { messages: [] } : step(pc, preset, NIGHT_STEPS);
                 changes = changes.concat(r.messages);
                 if (changes.length) text.push(preset.nightShiftText + "\n\n" + changes.join("\n\n") + aside(line(v, "nightShift")));
-                else text.push(preset.restText);
+                else if (!asserted) text.push(preset.restText);
             }
         } else if (chance(rate())) {
             text.push(aside(line(v, "sleep")).replace(/^\n\n/, ""));
@@ -792,6 +828,36 @@
     }
 
     // ---------------------------------------------------------------------------
+    // VR imprint: the voice without the vial. Returns false (not used) or "menu".
+    // ---------------------------------------------------------------------------
+    function useVR(id) {
+        var p = PRESETS[id], v = voiceOf(id), f = flags();
+        window.clearOutput();
+        try { window.author("TN"); } catch (e) {}
+        if (!active()) { out("The headset won't boot. (Turn Character Presets on in the mod menu.)"); return false; }
+        if (finalId()) { out("You lift the headset, then set it down again. There's no room left in your head for anyone else; you already are someone."); return false; }
+        if (voiceId() === id) { out("The program loads, plays the first scene, and closes itself with a polite note: imprint already present."); return false; }
+        if (voiceId()) { out("The headset's diagnostics flag an existing imprint and refuse to run. One mind at a time. (Send the other voice away first: mod menu.)"); return false; }
+        out(p.vrText + "\n\n" + b("This will put " + p.name + "'s mind in your head as a voice." + (assertOn() ? " Over time it will reshape your body toward its own form (one change a night; \"Body follows the mind\" in the mod menu turns that off)." : "")));
+        window.clearMenu();
+        window.addButton(0, "Run It", function () {
+            window.clearOutput();
+            snapshot(pcx());
+            f.TN_PRESET = id;
+            f.TN_PRESET_VOICE = id;
+            markOffered(id);
+            if (mindOn()) addDom(10);
+            P(function () { window.processTime(180); });
+            out("Three hours later you surface, blinking, with a calm that isn't yours settled comfortably at the back of your mind." + aside(line(v, "vr")) +
+                (isComplete(pcx(), p) ? "" : "\n\nThe voice keeps glancing at your reflection, as if it doesn't quite recognize itself in it yet.") +
+                "\n\n(You can send the voice away any time: mod menu > Character Presets.)");
+            window.clearMenu(); window.addButton(0, "Next", backToInventory);
+        }, "Run It", "Imprint the character's mind. Removable from the mod menu.");
+        window.addButton(1, "Not Now", backToInventory, "Not Now", "Take the headset off.");
+        return "menu";
+    }
+
+    // ---------------------------------------------------------------------------
     // Drinking a vial. Returns false if not used, "menu" if it set its own buttons, true otherwise.
     // ---------------------------------------------------------------------------
     function drink(id) {
@@ -904,6 +970,35 @@
         registerClass(parts.reg, cls, TnPresetVial);
         items[id] = TnPresetVial;
     }
+    var vrItems = {};
+    function defineVR(id, parts) {
+        var Base = parts.Base, cls = "TnImprint_" + id, g = window.GLOBAL, it = PRESETS[id].vr;
+        var existing = P(function () { return parts.reg.RegisteredClasses[cls]; }, null);
+        if (typeof existing === "function") { vrItems[id] = existing; return; }
+        class TnImprintVR extends Base {
+            constructor() {
+                super();
+                this.stackSize = 1;
+                this.type = g.PILL;
+                nameItem(this, it, parts);
+                this.combatUsable = false;
+                this.targetsSelf = true;
+                this.addFlag(g.NOT_CONSUMED_BY_DEFAULT); // reusable headset
+            }
+            getClassName() { return cls; }
+            static getClassName() { return cls; }
+            useFunction(target) {
+                if (!target || P(function () { return target.getClassName(); }, "") !== "PlayerCharacter") {
+                    window.clearOutput(); out("They'd rather not put that on."); return false;
+                }
+                return useVR(id) === "menu";
+            }
+        }
+        Object.defineProperty(TnImprintVR, "name", { value: cls });
+        new TnImprintVR();
+        registerClass(parts.reg, cls, TnImprintVR);
+        vrItems[id] = TnImprintVR;
+    }
     function defineOutfit(id, o, parts) {
         var Base = parts.Base, cls = "TnOutfit_" + id + "_" + o.key, g = window.GLOBAL;
         outfits[id] = outfits[id] || {};
@@ -936,7 +1031,7 @@
     }
     function allRegistered() {
         return Object.keys(PRESETS).every(function (id) {
-            return items[id] && (PRESETS[id].outfit || []).every(function (o) { return outfits[id] && outfits[id][o.key]; });
+            return items[id] && (!PRESETS[id].vr || vrItems[id]) && (PRESETS[id].outfit || []).every(function (o) { return outfits[id] && outfits[id][o.key]; });
         });
     }
 
@@ -949,6 +1044,7 @@
             if (!parts.Base) throw new Error("the game's item class wasn't found");
             Object.keys(PRESETS).forEach(function (id) {
                 if (!items[id]) defineVial(id, parts);
+                if (PRESETS[id].vr && !vrItems[id]) defineVR(id, parts);
                 (PRESETS[id].outfit || []).forEach(function (o) { if (!(outfits[id] && outfits[id][o.key])) defineOutfit(id, o, parts); });
             });
         } catch (err) {
@@ -975,6 +1071,7 @@
         return "Added " + label + " to your inventory.";
     }
     function give(id) { ensureItems(); return giveItem(items[id], "one " + PRESETS[id].name + " vial"); }
+    function giveVR(id) { ensureItems(); return giveItem(vrItems[id], "the " + PRESETS[id].name + " VR program"); }
     function giveOutfit(id) {
         ensureItems();
         return outfitPieces(id).map(function (x) { return giveItem(x.cls, "the " + x.data.longName); }).join(" ");
@@ -988,6 +1085,7 @@
             var s = PRESETS[id].shop && PRESETS[id].shop[shopId];
             if (!s || (Number(P(function () { return pc.level; }, 0)) < (s.level || 0))) return;
             if (items[id] && list.indexOf(items[id]) < 0) list.push(items[id]);
+            if (vrItems[id] && list.indexOf(vrItems[id]) < 0) list.push(vrItems[id]);
             outfitPieces(id).forEach(function (x) { if (list.indexOf(x.cls) < 0) list.push(x.cls); });
         });
     }
@@ -1044,6 +1142,8 @@
     function settingsHtml() {
         var h = "\n\n<b>Settings</b> (saved per save file)";
         h += rowButtons("Voice chatter", RATES.map(function (r) { return [r[1], r[0]]; }), rate(), "rate:");
+        h += rowButtons("Body follows the mind", [["1", "On"], ["0", "Off"]], assertOn() ? "1" : "0", "assert:");
+        h += "\n<i>While a character's mind is in you (vial voice, VR program or final form), it reshapes your body toward its own form: one change each night you sleep, two once the mind layer is at 50+.</i>";
         h += rowButtons("Mind layer", [["1", "On"], ["0", "Off"]], mindOn() ? "1" : "0", "mind:");
         h += "\n<i>Mind layer: needs the voice. A meter rises while you sleep, drink vials and wear the outfit; night shifts finish the look and dress you; cruel choices and the outfit lock up; the end state below happens at the top. Push Back and Send the Voice Away lower or clear it.</i>";
         if (mindOn()) {
@@ -1060,13 +1160,14 @@
             id: MOD_ID,
             name: NAME,
             author: "TN",
-            description: "Look-alike transformatives: each vial reshapes your body a few parts at a time toward a character's look (first: Fox McCloud; Jade on Tavros sells it from level 4, with his outfit). You stay Steele. Optional: the character's voice, and a mind layer that can end in becoming the character.",
+            description: "Look-alike transformatives: each vial reshapes your body a few parts at a time toward a character's look (first: Fox McCloud; Jade on Tavros sells it from level 4, with his outfit and a VR imprint program). You stay Steele. Optional: the character's voice (from the vial or VR), which reshapes your body toward its own form over time, and a mind layer that can end in becoming the character.",
             supportsToggle: true,
             onEnabledChange: function () { return true; },
             getHtml: function () {
                 var html = statusHtml() + (lastNote ? "\n\n" + lastNote : "") + "\n\n";
                 Object.keys(PRESETS).forEach(function (id) {
                     html += '<button type="button" data-mod-act="give:' + id + '">Get ' + PRESETS[id].name + " vial</button>";
+                    if (PRESETS[id].vr) html += '<button type="button" data-mod-act="vr:' + id + '">Get ' + PRESETS[id].name + " VR program</button>";
                     if ((PRESETS[id].outfit || []).length) html += '<button type="button" data-mod-act="outfit:' + id + '">Get ' + PRESETS[id].name + " outfit</button>";
                 });
                 if (hasSnapshot()) html += '<button type="button" data-mod-act="revert">Revert Body</button>';
@@ -1086,17 +1187,19 @@
                 var f = flags(), m;
                 if (act.indexOf("give:") === 0) lastNote = give(act.slice(5));
                 else if (act.indexOf("outfit:") === 0) lastNote = giveOutfit(act.slice(7));
+                else if (act.indexOf("vr:") === 0) lastNote = giveVR(act.slice(3));
                 else if (act === "voice-off") lastNote = removeVoice() ? "The voice is gone, and its hold with it. Its last words: " + lastVoiceBye : "No voice to send away.";
                 else if (act === "voice-on") { var c = f.TN_PRESET; if (voiceOf(c)) { f.TN_PRESET_VOICE = c; lastNote = "The voice is back."; } }
                 else if (act === "push") lastNote = pushBack();
                 else if (act === "revert") lastNote = revert() ? "Your body is back to how it was before the first vial." : "No saved body to restore.";
                 else if (act === "unfinal") { var r = undoFinal(); lastNote = r ? String(r) : "Nothing to undo."; }
-                else if ((m = /^(rate|mind|night|locks|cap|warn):(.+)$/.exec(act)) && f) {
+                else if ((m = /^(rate|mind|night|locks|cap|warn|assert):(.+)$/.exec(act)) && f) {
                     if (m[1] === "rate") f.TN_PRESET_RATE = Number(m[2]) || 0;
                     else if (m[1] === "mind") f.TN_PRESET_MIND = m[2] === "1" ? 1 : 0;
                     else if (m[1] === "night") f.TN_PRESET_NIGHT = m[2] === "1" ? 1 : 0;
                     else if (m[1] === "locks") f.TN_PRESET_LOCKS = m[2] === "1" ? 1 : 0;
                     else if (m[1] === "warn") f.TN_PRESET_WARN = m[2] === "1" ? 1 : 0;
+                    else if (m[1] === "assert") f.TN_PRESET_ASSERT = m[2] === "1" ? 1 : 0;
                     else if (m[1] === "cap" && CAPS.some(function (x) { return x[0] === m[2]; })) f.TN_PRESET_CAP = m[2];
                     lastNote = "";
                 }
@@ -1125,6 +1228,9 @@
         // for testing from the console
         _give: give,
         _giveOutfit: giveOutfit,
+        _giveVR: giveVR,
+        _useVR: useVR,
+        _assert: function (id) { return assertBody(pcx(), id); },
         _drink: drink,
         _step: function (id) { return step(pcx(), PRESETS[id], PER_DOSE); },
         _revert: revert,
@@ -1138,7 +1244,7 @@
         _undoFinal: undoFinal,
         _lock: lockFor,
         _equip: function (id) { return equipOutfit(pcx(), id); },
-        _items: function () { ensureItems(); return { vials: items, outfits: outfits }; }
+        _items: function () { ensureItems(); return { vials: items, outfits: outfits, vr: vrItems }; }
     };
     dbg("loaded");
 })();

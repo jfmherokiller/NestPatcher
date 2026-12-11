@@ -11,11 +11,11 @@ Every layer past the body is optional and can be turned off or undone.
 
 ## Getting the vial and the outfit
 
-- **Jade's shop** (Tavros, the furry-splice shop) sells the Fox McCloud vial, the **pilot's
-  flight jacket** and the **pilot's scarf and headset** once you're level 4 (the same level she
-  starts selling Foxfire).
+- **Jade's shop** (Tavros, the furry-splice shop) sells the Fox McCloud vial, the **Fox McCloud
+  VR program**, the **pilot's flight jacket** and the **pilot's scarf and headset** once you're
+  level 4 (the same level she starts selling Foxfire).
 - For testing: **TN Mod Settings** (desktop) or **Android Mods** > **Character Presets** >
-  **Get Fox McCloud vial** / **Get Fox McCloud outfit**.
+  **Get Fox McCloud vial** / **Get Fox McCloud VR program** / **Get Fox McCloud outfit**.
 
 ## The body
 
@@ -62,8 +62,23 @@ With the voice on it comments, as an *italic aside*, when you drink a vial, star
 lose one, sleep and fly somewhere. **Voice chatter** (mod menu: Off / Rare / Some / Often) sets
 how often. On its own the voice never changes anything; it's only commentary.
 
+- **The VR program** is the other way in: use it from your inventory (anywhere, no vial needed),
+  pick **Run It**, and three hours later the voice is with you. The headset is reusable. It won't
+  run while another character's voice is in your head or after a final form.
 - **Send the Voice Away** removes it (and resets the mind layer).
 - **Invite ... Voice** brings it back if you turned it down.
+
+## Body follows the mind (on by default)
+
+A rule for every imprint, however it got in (vial voice, VR program, final form): the character's
+mind treats its own form as the true one and reshapes your body toward it while you sleep, like an
+automatic vial. **One change each night**, **two** once the mind layer's meter is at 50 or more,
+in the vial's order and through the same game locks, until the look is complete. After a final
+form it also puts back anything that changes you away from the look (e.g. Foxfire's hair color).
+The first change saves your body, so **Revert Body** still works.
+
+Turn it off with **Body follows the mind: Off** in the mod menu. With it on, night shifts (below)
+only handle the outfit; the rule does the body.
 
 ## The mind layer (optional, off by default)
 
@@ -79,7 +94,7 @@ What the meter does:
 
 | Meter | Effect |
 |---|---|
-| 25+ | **Night shifts**: some nights the pilot takes over while you sleep and finishes your look (2 changes). You may resist (willpower). |
+| 25+ | **Night shifts**: some nights the pilot takes over while you sleep and finishes your look (2 changes; only when "Body follows the mind" is off, otherwise the rule does the body). You may resist (willpower). |
 | 50+ | **Locks**: cruel choices (the ones that would make you Hard) show up disabled, with a line from the voice. Never Leave/Back/Next, never the last slot, never a choice that can also go another way. |
 | 60+ | The **outfit** can't be taken off while you wear it. |
 | 75+ | Night shifts also **put the outfit on** you if it's in your bag. |
@@ -114,7 +129,9 @@ Outfit pieces stay ordinary gear.
   function per part, optional), `item`, `outfit` (pieces with slot and stats), `shop`
   (`{jade: {level}}`), `voice` (lines per trigger, plain or `{low, high, final}`; `locks`),
   `milestones`, night texts, `final` and `takeover`. A new character is a new entry; classes are
-  `TnPreset_<id>` and `TnOutfit_<id>_<key>`.
+  `TnPreset_<id>`, `TnImprint_<id>` (VR, from the preset's `vr` data) and `TnOutfit_<id>_<key>`.
+  The rule for all imprints lives in `assertBody()` (texts: `assertText`, voice lines `vr` and
+  `assert`).
 - `.mod` hooks call `window.tnPresetMarkings(creature)`, `tnPresetShop(shopId, list)`,
   `tnPresetEvent(trigger, outFn)` (combatStart/combatWin/combatLoss/fly), `tnPresetSleep()`
   (start of `sleepHeal()`), `tnPresetWake()` (start of `mainGameMenu()`) and
@@ -123,6 +140,6 @@ Outfit pieces stay ordinary gear.
   `TN_PRESET_VOICE`, `TN_PRESET_VOICE_OFFERED`, `TN_PRESET_RATE`, `TN_PRESET_MIND`,
   `TN_PRESET_NIGHT`, `TN_PRESET_LOCKS`, `TN_PRESET_CAP`, `TN_PRESET_WARN`, `TN_PRESET_DOM`,
   `TN_PRESET_MILESTONE`, `TN_PRESET_WARNED`, `TN_PRESET_PUSH_DAY`, `TN_PRESET_LAST_SLEEP`,
-  `TN_PRESET_WAKE`, `TN_PRESET_END`, `TN_IMPRINT_FINAL`, `TN_IMPRINT_STATS`.
-- Console: `tnPresets._give(id)`, `_giveOutfit(id)`, `_drink(id)`, `_revert()`, `_dom(n)`,
+  `TN_PRESET_WAKE`, `TN_PRESET_END`, `TN_PRESET_ASSERT` (0 = body doesn't follow the mind), `TN_IMPRINT_FINAL`, `TN_IMPRINT_STATS`.
+- Console: `tnPresets._give(id)`, `_giveVR(id)`, `_giveOutfit(id)`, `_drink(id)`, `_revert()`, `_dom(n)`,
   `_final(id)`, `_undoFinal()`, `_takeover(id)`.
