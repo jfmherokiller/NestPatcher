@@ -4,7 +4,9 @@
 #  1. Appearance: one line after the face paragraph (fur markings, the voice, final form).
 #  2. Jade's shop on Tavros: sells each preset's vial and outfit (from the preset's level).
 #  3. Combat start (round 1, after the intro), victory and defeat: the voice may comment.
-#  4. Sleep: night events of the mind layer (meter, night shifts, end states).
+#  4. Sleep: start of sleepHeal() (every sleep path, crew sleep-withs too) runs the mind layer's
+#     night (meter, night shifts); mainGameMenu() then shows what happened as a wake-up scene
+#     and starts an end state when the meter is full.
 #  5. Flying the ship: the voice may comment on arrival.
 #  6. ui.addButton: at a high meter, choices against the character's leaning become disabled
 #     buttons with a tooltip in the voice (never slot 14 or exits like Leave/Back/Next).
@@ -40,9 +42,14 @@ W:
 window.enemy=@@e@@,@@n@@.showMainUI(),clearOutput(),@@t@@(),"function"==typeof window.tnPresetEvent&&window.tnPresetEvent("combatLoss")}}(@@t@@,this.lossFunction))
 
 Rep [main.js]:
-window.mimbraneSleepEvents(),
+(){var e=1,t=1;if(pc.inventory.accessory.is(
 W:
-window.mimbraneSleepEvents(),"function"==typeof window.tnPresetSleep&&window.tnPresetSleep(),
+(){"function"==typeof window.tnPresetSleep&&window.tnPresetSleep();var e=1,t=1;if(pc.inventory.accessory.is(
+
+Rep [main.js]:
+(){var e,t,o=arguments.length>0&&void 0!==arguments[0]?arguments[0]:0;if((0,@@ml@@.TS)(),
+W:
+(){if("function"==typeof window.tnPresetWake&&window.tnPresetWake())return;var e,t,o=arguments.length>0&&void 0!==arguments[0]?arguments[0]:0;if((0,@@ml@@.TS)(),
 
 Rep [main.js]:
 @@h@@.s.track("movement/time flown",@@a@@),processTime(@@a@@),

@@ -98,7 +98,7 @@
                     return "The fur on your muzzle pales first, then a blaze down your chest, then the very tip of your tail, all of it fading to a clean, bright " + t.color + ". " + b("Your fur now has " + t.color + " markings on your " + listText(t.areas) + "!");
                 },
                 build: function (pc, t, ch) {
-                    return "Your whole body tightens like a pulled strap. " + capFirst(listText(ch)) + ", settling toward the build of someone who spends long hours in a cockpit and the rest of the time running: lean, wiry and quick. " + b("Your build has changed!");
+                    return "Your whole body tightens like a pulled strap: " + listText(ch) + " as your body takes on the build of someone who spends long hours in a cockpit and the rest of the time running. Lean, wiry and quick. " + b("Your build has changed!");
                 },
                 cock: function (pc, t, info) {
                     return "Heat pools at the root of your " + info.before + ". " +
@@ -382,19 +382,25 @@
             }
         }
     };
+    // One step toward range r: a third of the gap, at least min, never past the range.
+    function stepToward(v, r, min) {
+        var gap = v < r[0] ? r[0] - v : v - r[1];
+        return (v < r[0] ? 1 : -1) * Math.min(gap, Math.max(min, Math.ceil(gap / 3)));
+    }
     function buildSteps(pc, t) {
         var s = [];
         if (t.tallness && !inRange(pc.tallness, t.tallness)) {
             var up = pc.tallness < t.tallness[0];
-            var d = up ? Math.min(3, t.tallness[0] - pc.tallness) : -Math.min(3, pc.tallness - t.tallness[1]);
+            var gap = up ? t.tallness[0] - pc.tallness : pc.tallness - t.tallness[1];
+            var d = (up ? 1 : -1) * Math.min(gap, Math.max(3, Math.ceil(gap / 3)));
             if (unlocked(pc, "tallnessUnlocked", pc.tallness + d)) s.push({ stat: "tallness", d: d, text: up ? "you stretch a little taller" : "you settle a little shorter" });
         }
         if (t.tone && !inRange(pc.tone, t.tone)) {
-            var dt = pc.tone < t.tone[0] ? Math.min(10, t.tone[0] - pc.tone) : -Math.min(10, pc.tone - t.tone[1]);
+            var dt = stepToward(pc.tone, t.tone, 10);
             if (unlocked(pc, "toneUnlocked", pc.tone + dt)) s.push({ stat: "tone", d: dt, text: dt > 0 ? "your muscles firm up" : "your muscles loosen and lengthen" });
         }
         if (t.thickness && !inRange(pc.thickness, t.thickness)) {
-            var dk = pc.thickness < t.thickness[0] ? Math.min(10, t.thickness[0] - pc.thickness) : -Math.min(10, pc.thickness - t.thickness[1]);
+            var dk = stepToward(pc.thickness, t.thickness, 10);
             if (unlocked(pc, "thicknessUnlocked", pc.thickness + dk)) s.push({ stat: "thickness", d: dk, text: dk > 0 ? "your frame fills out" : "your frame slims down" });
         }
         return s;
@@ -614,15 +620,27 @@
     }
     function ownsAnyPiece(pc, id) { return outfitPieces(id).some(function (x) { return !wornPiece(pc, x) && ownedPiece(pc, x); }); }
 
-    // Sleep hook (inside the game's sleep, after the sleep text). Prints the night's events.
+    // Sleep hook (start of the game's sleepHeal(), which every sleep path calls, crew sleep-withs
+    // included). Only changes state here; the night's text and any end scene are queued and shown
+    // as a wake-up scene at the next mainGameMenu() (onWake), so they never land mid-scene.
+    function now() { return P(function () { return window.GetGameTimestamp(); }, 0); }
+    function queue(text) {
+        if (!text) return;
+        var f = flags();
+        f.TN_PRESET_WAKE = (f.TN_PRESET_WAKE ? f.TN_PRESET_WAKE + "\n\n" : "") + text;
+    }
     function onSleep() {
         if (!active()) return;
-        var id = voiceId(), fin = finalId(), pc = pcx();
-        if (!pc) return;
-        if (fin) { if (chance(rate())) out(voiceLine("sleep")); return; }
+        var id = voiceId(), fin = finalId(), pc = pcx(), f = flags();
+        if (!pc || !f) return;
+        // sleepHeal can run more than once in one sleep: count a night once per 4 hours
+        var t = now(), last = Number(f.TN_PRESET_LAST_SLEEP);
+        if (t && last && t - last < 240 && t >= last) return;
+        f.TN_PRESET_LAST_SLEEP = t;
+        if (fin) { if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
         var v = voiceOf(id), preset = PRESETS[id];
         if (!v) return;
-        if (!mindOn()) { if (chance(rate())) out(voiceLine("sleep")); return; }
+        if (!mindOn()) { if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
 
         addDom(4 + (wearingOutfit(pc, id) ? 2 : 0));
         var d = dom(), text = [];
@@ -650,18 +668,28 @@
             text.push(aside(line(v, "sleep")).replace(/^\n\n/, ""));
         }
         if (ownsAnyPiece(pc, id) && d >= 25 && chance(rate())) text.push(aside(line(v, "outfitNudge")).replace(/^\n\n/, ""));
-        text = text.filter(Boolean);
-        if (text.length) out("\n\n" + text.join("\n\n"));
+        queue(text.filter(Boolean).join("\n\n"));
 
         // End states: full meter + complete look.
-        if (dom() >= 100 && cap() !== "voice" && isComplete(pc, preset)) {
-            schedule(warnOn() && !f0("TN_PRESET_WARNED") ? function () { warnScene(id); } : function () { endScene(id); });
-        }
+        if (dom() >= 100 && cap() !== "voice" && isComplete(pc, preset)) f.TN_PRESET_END = id;
     }
-    // Replace the wake-up "Next" with our scene once the game's sleep() has set its buttons.
-    function schedule(fn) {
-        setTimeout(function () { P(function () { window.clearMenu(); window.addButton(0, "Next", fn); }); }, 0);
+    // mainGameMenu() hook: show what happened overnight. Returns true if it took over the screen.
+    function onWake() {
+        var f = flags();
+        if (!f || !active() || !(f.TN_PRESET_WAKE || f.TN_PRESET_END)) return false;
+        var text = f.TN_PRESET_WAKE, end = f.TN_PRESET_END;
+        delete f.TN_PRESET_WAKE; delete f.TN_PRESET_END;
+        if (end && !PRESETS[end]) end = null;
+        if (!text && end) { startEnd(end); return true; }
+        if (!text) return false;
+        window.clearOutput();
+        try { window.author("TN"); } catch (e) {}
+        out(text);
+        window.clearMenu();
+        window.addButton(0, "Next", end ? function () { startEnd(end); } : toMain);
+        return true;
     }
+    function startEnd(id) { if (warnOn() && !f0("TN_PRESET_WARNED")) warnScene(id); else endScene(id); }
     function toMain() { P(function () { window.mainGameMenu(); }); }
 
     function warnScene(id) {
@@ -701,8 +729,12 @@
         f.TN_PRESET_DOM = 100;
         var applied = {};
         Object.keys(fin.stats || {}).forEach(function (k) { if (typeof pc[k] === "number") { pc[k] += fin.stats[k]; applied[k] = fin.stats[k]; } });
+        if (fin.personality) P(function () {
+            var before = isFinite(Number(pc.personality)) ? Number(pc.personality) : 50;
+            pc.personality = clamp(before + fin.personality, 0, 100);
+            applied.personality = pc.personality - before; // the real change, so undo is exact
+        });
         f.TN_IMPRINT_STATS = JSON.stringify(applied);
-        if (fin.personality) P(function () { pc.personality = clamp((Number(pc.personality) || 50) + fin.personality, 0, 100); });
         P(function () { pc.createPerk(fin.perk, 0, 0, 0, 0, fin.perkTip); });
         out(fin.text(pc));
         window.clearMenu(); window.addButton(0, "Next", toMain);
@@ -712,8 +744,8 @@
         var pc = pcx(), f = flags(), id = finalId();
         if (!pc || !id) return false;
         var p = PRESETS[id], st = P(function () { return JSON.parse(f.TN_IMPRINT_STATS); }, {}) || {};
-        Object.keys(st).forEach(function (k) { if (typeof pc[k] === "number") pc[k] -= st[k]; });
-        if (p && p.final.personality) P(function () { pc.personality = clamp((Number(pc.personality) || 50) - p.final.personality, 0, 100); });
+        Object.keys(st).forEach(function (k) { if (isFinite(Number(pc[k]))) pc[k] = Number(pc[k]) - st[k]; });
+        if (st.personality !== undefined) pc.personality = clamp(pc.personality, 0, 100);
         if (p) P(function () { pc.removePerk(p.final.perk); });
         delete f.TN_IMPRINT_FINAL; delete f.TN_IMPRINT_STATS;
         f.TN_PRESET_DOM = 0; delete f.TN_PRESET_WARNED; delete f.TN_PRESET_MILESTONE;
@@ -1084,6 +1116,7 @@
     window.tnPresetVoice = function (trigger) { return P(function () { return voiceLine(trigger); }, ""); };
     window.tnPresetEvent = function (trigger, outFn) { P(function () { event(trigger, outFn); }); };
     window.tnPresetSleep = function () { P(onSleep); };
+    window.tnPresetWake = function () { return P(onWake, false) === true; };
     window.tnPresetShop = function (shopId, list) { P(function () { shop(shopId, list); }); };
     window.tnPresetLock = function (slot, caption, fn) { return P(function () { return lockFor(slot, caption, fn); }, null); };
 
@@ -1098,6 +1131,7 @@
         _removeVoice: removeVoice,
         _dom: function (v) { if (typeof v === "number") setDom(v); return dom(); },
         _sleep: onSleep,
+        _wake: onWake,
         _warn: warnScene,
         _final: becomeFinal,
         _takeover: function (id) { takeover(id, 0); },
