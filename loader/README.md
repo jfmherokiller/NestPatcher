@@ -3,7 +3,7 @@
 - **The desktop loader** (`loader.js`) runs inside TiTS's own Electron process. It shows a mod
   list in the game window, builds the chosen mods in memory, and starts the game with them. The
   game folder is never changed. Design: `DESIGN.md`.
-- **The Android loader** (`android/`) does the same inside the APK's WebView. `make_apk.py` puts
+- **The Android loader** (`android/`) does the same inside the APK's WebView. `make_apk.js` puts
   it, with your mods, into a copy of the official APK and signs it.
 - **The engine** (`engine.js`) is a port of the patch-building part of `src/engine.py`. The loader
   uses it, and it can also write patched files where the game can't be patched in place (Android,
@@ -28,6 +28,14 @@ Then start the game as usual:
 - "Play with selected mods" builds the selection once, in about 20 s, and caches it. After that it
   starts instantly.
 - "Play without mods" runs the clean game.
+- **Import mods** (on the list) adds `.mod`/`.js` files, an `enabled.txt`, or a mod-pack `.zip`
+  from anywhere, through the system's file picker. They are copied into
+  `<user data>/tn-loader/imports/`, so this works where the game's own folder can't be written or
+  reached: the AppImage, the Mac app, or a game on a read-only drive. Imported files replace ones
+  with the same name in the mods folder, an imported `enabled.txt` decides the ticks, and the
+  list marks them "(imported)". From a `.zip`, files in `backup/`, `logs/`, `guides/` and
+  `__MACOSX/` are skipped. **Remove imported mods** deletes those copies only; the mods folder is
+  never changed.
 
 - "Start with these mods directly next time" skips the list while that selection's build is
   cached. **Ctrl+Shift+M** in the game brings the list back (after asking, since unsaved progress
@@ -35,17 +43,26 @@ Then start the game as usual:
 
 How it handles your files:
 - Mods are applied in `enabled.txt` order, whatever you tick.
-- The cache keeps the last 4 builds in `<user data>/tn-loader/`.
-- An already patched game folder is fine: the loader starts from the patcher's clean backups in
-  `nestmods/backup`.
+- The cache keeps the last 4 builds in `<user data>/tn-loader/`. Imported mods are in
+  `<user data>/tn-loader/imports/` (the list shows the full path).
+- An already patched game folder is fine while the patcher's clean backups are in `nestmods/backup`:
+  the loader starts from them. Without them (a patched folder zipped and shared without its
+  `nestmods/backup`), every mod is built into the game's files, so the list could only show them all
+  on. `install.js` refuses such a folder, and the list says so if one turns up anyway. Build players'
+  copies from an untouched TiTS download.
+- With no mod files at all, the list says "No mods found" and points at the mods folder and Import mods.
 - A game update replaces `package.json`, so run `install.js` again afterwards.
+- `install.js` warns when the game folder can't start: `v8_context_snapshot.bin` or `snapshot_blob.bin`
+  missing next to the game's program (the game closes at once; `debug.log` says "Error loading V8
+  startup snapshot file"), or only `resources/` with no program at all. Fix the folder from an untouched
+  TiTS download of the same version before sharing it with players.
 
 ## Using the loader (Android)
 
-On a PC, or in Termux with `python`, `openjdk-17` and `apksigner` installed:
+On a PC, or in Termux with `nodejs`, `openjdk-17` and `apksigner` installed:
 
 ```
-python3 loader/android/make_apk.py TiTS-backer-0.9.169-android.apk --mods <nestmods folder>
+node loader/android/make_apk.js TiTS-backer-0.9.169-android.apk --mods <nestmods folder>
 # writes TiTS-backer-0.9.169-android-mods.apk next to the original
 ```
 
@@ -81,8 +98,8 @@ In the app:
 | `build-worker.js` | Runs a build in a worker thread and stores it in the cache, so the game window stays responsive. |
 | `ui.js` | The mod list page, shared by the desktop loader (served as a page) and the Android loader (an overlay). |
 | `install.js` | Installs/uninstalls the loader in a game folder (changes only package.json `"main"`). |
-| `engine.js` | `build({app, mods})` works out every patched file in memory (no writes); `buildCore(...)` is the same from plain data (browser/WebView worker); `writeToDisk(result)` writes like the Python patcher (backups, rollback). Loads with `require()` or `importScripts()`. |
-| `android/make_apk.py` | Puts the Android loader and your mods into a copy of the official APK, aligns and signs it. |
+| `engine.js` | `build({app, mods, modPath?})` works out every patched file in memory (no writes; `modPath(name)` can point a mod at another folder, as the desktop loader does for imported mods); `buildCore(...)` is the same from plain data (browser/WebView worker); `writeToDisk(result)` writes like the Python patcher (backups, rollback). Loads with `require()` or `importScripts()`. |
+| `android/make_apk.js` | Puts the Android loader and your mods into a copy of the official APK, aligns and signs it. Node.js only (plus Java to sign). |
 | `android/android-loader.js` | The Android loader: mod list, import, build cache (IndexedDB), starting the game with patched scripts. |
 | `android/build-worker.js` | The Android build, in a Web Worker. |
 | `android/compare-android.js` | Parity check against the Python Android patcher. |
