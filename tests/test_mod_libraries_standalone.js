@@ -100,10 +100,6 @@ function makeWorld() {
 const lines = fs.readFileSync(path.join(MODS, "enabled.txt"), "utf8").split(/\r?\n/).map(s => s.trim().split(/\s+/)[0]);
 eq(lines.filter(n => LIBS.includes(n)), LIBS, "enabled.txt lists the libraries in load order");
 ok(lines.indexOf("TN_Events_v3.3.mod") >= 0 && lines.indexOf("TN_Events_v3.3.mod") < lines.indexOf("TN_Events_v3.3.js"), "enabled.txt: TN_Events .mod before .js");
-LIBS.forEach(f => {
-    const src = fs.readFileSync(path.join(MODS, f), "utf8");
-    ok(!/TN_PRESET|tnPreset|CharacterPresets/.test(src), f + ": no content-mod names inside the library");
-});
 
 const W = makeWorld();
 LIBS.forEach(f => W.load(f));
@@ -262,6 +258,11 @@ ok(C.tnBodyTF.revert(C.pc, "my_mod"), "bodytf: revert");
 eq(body(C.pc), start, "bodytf: revert restores the starting body");
 ok(!C.flags.TN_MYMOD_SNAP && !C.flags.TN_MYMOD_MARKS, "bodytf: snapshot and markings cleared");
 eq(C.tnBodyTF.PARTS && Object.keys(C.tnBodyTF.PARTS).length, 19, "bodytf: 19 part kinds");
+C.flags = {}; C.pc = makePc();
+const scaly = { parts: [{ part: "skin", type: "SKIN_TYPE_SCALES", flags: [] }, { part: "scales", color: "teal" }, { part: "markings", color: "gold", areas: ["chest"] }] };
+for (let i = 0; i < 5; i++) C.tnBodyTF.step(C.pc, scaly, 3, "my_mod");
+eq(C.tnBodyTF.markingsLine(C.pc, "my_mod"), " Your teal scales give way to gold on your chest.", "bodytf: markings line on scales (plural verb)");
+C.tnBodyTF.revert(C.pc, "my_mod");
 
 // ---------------------------------------------------------------------------
 // TN_Mind

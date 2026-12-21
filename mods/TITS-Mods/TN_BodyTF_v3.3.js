@@ -361,7 +361,7 @@
         });
         if (!areas.length) return "";
         var base = isScales ? (pc.scaleColor || "scaly") + " scales" : pc.furColor + " fur";
-        return " Your " + base + " gives way to " + m.color + " on " + listText(areas) + ".";
+        return " Your " + base + (isScales ? " give" : " gives") + " way to " + m.color + " on " + listText(areas) + ".";
     }
     function onAppearance(creature) {
         var pc = window.pc;

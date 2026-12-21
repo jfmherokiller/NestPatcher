@@ -341,11 +341,14 @@ ok(W3.ctx.tnBodyTF && W3.ctx.tnMind && W3.ctx.tnItems && W3.ctx.tnMenuKit, "Body
 // ---------------------------------------------------------------------------
 let oldSrc = process.env.PRESETS_OLD ? fs.readFileSync(process.env.PRESETS_OLD, "utf8") : null;
 if (!oldSrc) {
-    try { oldSrc = cp.execSync("git show HEAD:mods/TITS-Mods/TN_CharacterPresets_v3.3.js", { cwd: ROOT, maxBuffer: 64 << 20 }).toString(); } catch (e) { oldSrc = null; }
-    if (oldSrc && oldSrc.indexOf("tnBodyTF") >= 0) {
-        // HEAD is already the split version: use the last commit before it
-        try { oldSrc = cp.execSync("git show HEAD~1:mods/TITS-Mods/TN_CharacterPresets_v3.3.js", { cwd: ROOT, maxBuffer: 64 << 20 }).toString(); } catch (e) { oldSrc = null; }
-    }
+    // newest commit whose Presets file is still the single-file (pre-split) engine
+    try {
+        const revs = cp.execSync("git log --format=%H -- mods/TITS-Mods/TN_CharacterPresets_v3.3.js", { cwd: ROOT }).toString().trim().split("\n");
+        for (const rev of revs) {
+            const s = cp.execSync("git show " + rev + ":mods/TITS-Mods/TN_CharacterPresets_v3.3.js", { cwd: ROOT, maxBuffer: 64 << 20 }).toString();
+            if (s.indexOf("tnBodyTF") < 0) { oldSrc = s; break; }
+        }
+    } catch (e) { oldSrc = null; }
 }
 if (!oldSrc || oldSrc.indexOf("tnBodyTF") >= 0) { console.log("SKIP parity: no pre-split TN_CharacterPresets_v3.3.js (set PRESETS_OLD)"); }
 else {
@@ -366,7 +369,8 @@ else {
         eq(runs[1].steps, runs[0].steps, id + ": same part messages, step by step (" + runs[0].steps.reduce((a, s) => a + s.messages.length, 0) + " changes)");
         eq(runs[1].body, runs[0].body, id + ": same final body");
         eq(runs[1].markings, runs[0].markings, id + ": same markings flag");
-        eq(runs[1].appearance, runs[0].appearance, id + ": same Appearance line");
+        // the pre-split engine said "scales gives way"; the library fixed the verb
+        eq(runs[1].appearance, runs[0].appearance.replace("scales gives way", "scales give way"), id + ": same Appearance line (scales verb fixed)");
     });
     // scales and horns really changed
     const w = makeWorld(); order.forEach(f => w.load(f));
