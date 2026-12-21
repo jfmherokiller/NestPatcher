@@ -24,7 +24,8 @@ was done to you, so you will unto others. Checked against TiTS 0.9.169.
    - **Freezer**: store cum bubbles (yours and your lovers’, whole stacks, owner kept) and take them
      back out. Eggs from Bianca’s clinic are listed here too, and you can discard a batch.
    - **IUI**: pick a sample (carried or frozen) and who carries it: you, or any crew lover with a
-     free womb except the sample’s own owner. A lover’s sample can go into another lover. Steele needs a free womb and some fertility (birth
+     free womb except the sample’s own owner. A lover’s sample can go into another lover. You can carry your own
+     sample too: the baby is a clone of you (see `SELF-CLONE.md`). Steele needs a free womb and some fertility (birth
      control or Sterilex stops it). Chance: 45% + 10% per point of fertility (lovers 60%), plus
      0/5/10/15% for a small/medium/large/huge bubble, at most 90%. If the father has his own game
      pregnancy (Kase, Sera...), or Anno, Dane or Syri from our mods (Ausar), that’s what you get.
@@ -72,12 +73,24 @@ her menu. **To the Ship** (in her menu) puts her back on your crew.
 
 ## Dr. Lessau (Uveto): gene editing babies on the way
 
-Dr. Lessau’s menu in his Uveto lab gets a **Gene Edit** button (15,000). It lists the babies you
-have on the way through this mod’s IVF (yours, Briget’s and each crew lover’s), and edits them in utero the
-way Victor once had done for you: sex, which side’s race, eyes, hair and skin. He stays on Uveto;
-for a lover he sends the injector to the Tavros nursery. Babies already edited, by him or by
-Dr. Rewell, show greyed out. A pregnancy from a lover’s own game pregnancy type (an IUI with Anno,
-Dane or Syri) can’t be edited, because the game writes those births itself.
+Dr. Lessau’s menu in his Uveto lab gets a **Gene Edit** button (15,000). It lists the babies on
+the way and edits them in utero the way Victor once had done for you:
+
+- **IVF babies** from this mod (yours, Briget’s and each crew lover’s), marked "(IVF)": sex, which
+  side’s race, eyes, hair and skin.
+- **Any game pregnancy** (3.3.2), Steele’s or a character’s, listed as "Yours: Zil" or
+  "Anno: Ausar": sex, Nature or **Yours** for race (the babies take Steele’s race), eyes, hair and
+  skin. The edit is laid over the babies when the game files them with the nursery. Babies with a
+  colour picked get a nursery record each, like the mod’s IVF babies.
+- **Rahn eggs** from Breedwell can’t be changed at all. TamaniCorp’s surrogacy contract forbids any
+  change to them, colour included, so Lessau turns it down and charges nothing. Quaelle’s induction
+  (or the doh’rahn’s, if she has replaced Quaelle) now mentions this clause as she hands you the
+  contract.
+- Things that aren’t babies (egg trainer, psychic tentacles, Venus pitcher seeds, cockvine) show
+  greyed out.
+
+He stays on Uveto; for anyone else he sends the injector by courier. Babies already edited, by him
+or by Dr. Rewell, show greyed out.
 
 ## Harvest? (crew lovers’ menus)
 

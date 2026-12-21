@@ -38,7 +38,7 @@ TN_BustGenderFilter_v3.3.js
 TN_taur-naga_text_v3.3.mod
 TN_CombatHooks.mod
 StephIrson_v2.7.mod
-StephIrson_v3.2.js
+StephIrson_v3.3.js
 Zheniya_v3.3.mod
 Zheniya_v3.3.js
 Pregnancy_v2.9.js
@@ -81,7 +81,7 @@ TN_HapticsPlus_v3.3.js
 TN_GameFixes_v3.3.mod
 TN_ImplantTasticFix_v3.3.js
 TN_Fly_v3.0.mod
-TN_Fly_v3.0.js
+TN_Fly_v3.3.js
 TN_FemmeFormer_v3.0.mod
 TN_FemmeFormer_v3.0.js
 TN_TeaseRestore_v3.1.mod
@@ -134,8 +134,8 @@ TN_MultiDick_v3.2.js
 TN_WildDoubleDick_v3.2.js
 TN_StackEmAnyCocks_v3.2.mod
 TN_HideNudity_v3.2.js
-TN_AnusAsVagina_v3.2.mod
-TN_AnusAsVagina_v3.2.js
+TN_AnusAsVagina_v3.3.mod
+TN_AnusAsVagina_v3.3.js
 TN_CharacterPresets_v3.3.js
 TN_CharacterPresets_v3.3.mod
 TN_QuestHelper_v3.2.mod
@@ -157,9 +157,13 @@ TN_EstalliaCourt_v3.3.mod
 TN_EstalliaCourt_v3.3.js
 TN_NurseryIVF_v3.3.mod
 TN_NurseryIVF_v3.3.js
+TN_SelfClone_v3.3.mod
+TN_SelfClone_v3.3.js
 TN_JasvallaAnonsBar_v3.3.js
 TN_BearCake_v3.3.js
 TN_Dzaan_v3.3.js
+TN_FourArms_v3.3.mod
+TN_FourArms_v3.3.js
 TN_EstalliaHangar_v3.3.js
 TN_CrewParty_v3.3.mod
 TN_CrewParty_v3.3.js
@@ -168,3 +172,11 @@ TN_PregnantPlayerBust_v3.3.mod
 TN_PregnantPlayerBust_v3.3.js
 TN_SaveSlotPages_v3.3.mod
 TN_SaveSlotPages_v3.3.js
+TN_SleepPlaces_v3.3.mod
+TN_SleepPlaces_v3.3.js
+TN_BethsSlaves_v3.3.mod
+TN_BethsSlaves_v3.3.js
+TN_QaillaRanged_v3.3.js
+TN_ExtraWeapons_v3.3.mod
+TN_ExtraWeapons_v3.3.js
+TN_ModSettingsSearch_v3.3.js

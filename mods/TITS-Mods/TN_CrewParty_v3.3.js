@@ -82,7 +82,7 @@
         ANNO:     { name: "Anno",      careers: ["tech"],         logo: "anno" },
         DANE:     { name: "Dane",      careers: ["merc"],         logo: "dane", start: 8 },
         FERUZE:   { name: "Feruze",    careers: ["merc"],         logo: "feruze" },
-        OVERQUEEN: { name: "Overqueen", careers: ["smug"],        logo: "overqueen", start: 1, grow: true },
+        OVERQUEEN: { name: "Overqueen", careers: ["smug"],        logo: "overqueen", joinAtSteele: true },
         PENNY:    { name: "Penny",     careers: ["smug", "merc"], logo: "penny", start: 3 },
         TIKA:     { name: "Tika",      careers: ["tech", "heal"], logo: "tika", bot: true, start: 3 },
         ZEROPLUS: { name: "Zero Plus", careers: ["tech", "heal"], logo: "zeroplus", bot: true, start: 9, startXp: 0.5 },
@@ -98,20 +98,24 @@
         SAM:      { name: "Sam",       careers: ["smug"],         logo: "letter" },
         WULFE:    { name: "Wulfe",     careers: ["tech"],         logo: "letter" },
         GIANNA:   { name: "Gianna",    careers: ["tech"],         logo: "letter" },
-        KASE:     { name: "Kase",      careers: ["tech", "merc"], logo: "letter" },
+        KASE:     { name: "Kase",      careers: ["tech", "merc"], logo: "kase" },
         VARMINTPET: { get name() { return P(function () { return window.chars.VARMINTPET.short; }, "") || "Varmint"; }, careers: ["merc"], logo: "letter", natural: ["claws", "claw", 4] },
         RAMIS:    { name: "Ramis",     careers: ["merc"],         logo: "letter", joinAtSteele: true },
-        AZRA:     { name: "Azra",      careers: ["smug"],         logo: "letter", joinAtSteele: true }
+        AZRA:     { name: "Azra",      careers: ["smug"],         logo: "azra", joinAtSteele: true },
+        // Steph Irson (StephIrson mod). Nest's ask: Huntress (her own bow track, given by level) plus Mercenary picks.
+        STEPH:    { name: "Steph",     careers: ["hunt", "merc"], logo: "steph", joinAtSteele: true, built: true }
     };
-    var ORDER = ["ANNO", "DANE", "FERUZE", "OVERQUEEN", "PENNY", "TIKA", "ZEROPLUS", "SYRI", "SHEKKA", "PAIGE", "PAULETTE", "EITAN", "KIRO", "AMBER", "SLYV", "OLYMPIA", "SAM", "WULFE", "GIANNA", "KASE", "VARMINTPET", "RAMIS", "AZRA"];
-    var CAREER_NAME = { merc: "Mercenary", smug: "Smuggler", tech: "Tech Specialist", heal: "Healer" };
+    var ORDER = ["ANNO", "DANE", "FERUZE", "OVERQUEEN", "PENNY", "TIKA", "ZEROPLUS", "SYRI", "SHEKKA", "PAIGE", "PAULETTE", "EITAN", "KIRO", "AMBER", "SLYV", "OLYMPIA", "SAM", "WULFE", "GIANNA", "KASE", "VARMINTPET", "RAMIS", "AZRA", "STEPH"];
+    var CAREER_NAME = { merc: "Mercenary", smug: "Smuggler", tech: "Tech Specialist", heal: "Healer", hunt: "Huntress" };
     var CAREER_CLASS = { smug: 0, merc: 1, tech: 2 };
     // Stat points per level (13 a level, like Steele), weighted by career.
     var STAT_WEIGHTS = {
         merc: { physiqueRaw: 4, reflexesRaw: 3, aimRaw: 3, willpowerRaw: 2, intelligenceRaw: 1 },
         smug: { reflexesRaw: 4, aimRaw: 4, intelligenceRaw: 2, physiqueRaw: 2, willpowerRaw: 1 },
-        tech: { intelligenceRaw: 5, aimRaw: 3, reflexesRaw: 2, willpowerRaw: 2, physiqueRaw: 1 }
+        tech: { intelligenceRaw: 5, aimRaw: 3, reflexesRaw: 2, willpowerRaw: 2, physiqueRaw: 1 },
+        hunt: { aimRaw: 5, reflexesRaw: 4, physiqueRaw: 2, willpowerRaw: 1, intelligenceRaw: 1 }
     };
+    function statCareers(id) { return ROSTER[id].careers.filter(function (c) { return !!STAT_WEIGHTS[c]; }); }
     function careersText(id) {
         var r = ROSTER[id]; if (!r) return "";
         return r.careers.map(function (c) { return CAREER_NAME[c]; }).join(" + ");
@@ -159,6 +163,7 @@
         d.opts = d.opts || {};
         if (d.opts.join === undefined) d.opts.join = true;
         if (d.opts.cap15 === undefined) d.opts.cap15 = true;
+        if (d.opts.crewRestore === undefined) d.opts.crewRestore = true;
         cache = d; cacheFlags = f; cacheRaw = raw;
         return d;
     }
@@ -190,14 +195,6 @@
         if (!r.lvl || r.lvl < base) {
             r.lvl = base;
             if (ROSTER[id] && ROSTER[id].startXp && !r.xp) r.xp = Math.round(xpMax(base) * ROSTER[id].startXp);
-        }
-        if (ROSTER[id] && ROSTER[id].grow) {
-            var pcLvl = P(function () { return Number(window.pc.level) || 1; }, 1);
-            if (r.lvl < Math.min(pcLvl, MAX_LEVEL)) {
-                r.lvl = Math.min(pcLvl, MAX_LEVEL);
-                r.xp = 0;
-                grantUpTo(id, r.lvl);
-            }
         }
         return Math.min(r.lvl, MAX_LEVEL);
     }
@@ -235,7 +232,7 @@
             return P(function () { return r.classLimit === cls && r.levelLimit === lvl && !!r.autoGained === !!auto; }, false);
         });
     }
-    function autoCareer(id) { return id === "PENNY" ? "merc" : ROSTER[id].careers[0]; }
+    function autoCareer(id) { return (id === "PENNY" || id === "STEPH") ? "merc" : ROSTER[id].careers[0]; }
     function combatCareers(id) { return ROSTER[id].careers.filter(function (c) { return CAREER_CLASS[c] !== undefined; }); }
     // Steele picks one perk a level for a follower, or two when Unlocked Perks' "Both abilities" is on.
     function picksPerLevel() { return P(function () { return !!(window.tnUP && window.tnUP.both()); }, false) ? 2 : 1; }
@@ -260,13 +257,17 @@
     function openLevel(id) {
         var r = fol(id);
         grantPoints(id);
-        var open = (r.levelsOpen || []).slice().sort(function (a, b) { return a - b; });
+        var open = (r.levelsOpen || []).slice();
+        // With Unlocked Perks' "Both abilities" on, any earlier level that still has only one pick
+        // opens again, so followers picked before the setting was on get their second perk too.
+        if (picksPerLevel() > 1) for (var n = 2; n <= level(id); n++) if (open.indexOf(n) < 0) open.push(n);
+        open.sort(function (a, b) { return a - b; });
         for (var i = 0; i < open.length; i++) {
             var lv = open[i];
             var opts = choicesAt(id, lv).filter(function (x) { return r.perks.indexOf(x.perkName) < 0; });
             var taken = choicesAt(id, lv).filter(function (x) { return r.perks.indexOf(x.perkName) >= 0; }).length;
             if (opts.length && taken < picksPerLevel()) return lv;
-            r.levelsOpen = r.levelsOpen.filter(function (x) { return x !== lv; });
+            r.levelsOpen = (r.levelsOpen || []).filter(function (x) { return x !== lv; });
         }
         return 0;
     }
@@ -296,6 +297,36 @@
         if (!ROSTER[id] || ROSTER[id].careers.indexOf("heal") < 0) return [];
         return HEAL.filter(function (h) { return h.lvl <= lvl; });
     }
+
+    // ---------------------------------------------------------------------------
+    // Huntress track (Steph). Nest's design: bow proficiency that grows, Poisoned and Aphrodisiac
+    // Arrows, Opening Shot at level 6 (bows only), stealth with double damage from hiding or at a
+    // blinded foe, ending with Explosive Arrows at 15. The rest fills out the track.
+    // Every move here needs a bow in her Ranged slot. Passive ones have no energy cost.
+    // ---------------------------------------------------------------------------
+    var HUNT = [
+        { lvl: 1,  key: "prof1",   name: "Bow Proficiency",     passive: true, desc: "+3 Aim, and her bow shots hit 10% harder." },
+        { lvl: 2,  key: "poison",  name: "Poisoned Arrows",     energy: 15, desc: "A bow shot with a venom-dipped head: 5 poison a turn for 3 turns (+1 damage a level). Doesn't work on robots." },
+        { lvl: 3,  key: "prof2",   name: "Bow Proficiency II",  passive: true, desc: "+3 more Aim, and her bow shots hit another 10% harder." },
+        { lvl: 4,  key: "aphro",   name: "Aphrodisiac Arrows",  energy: 15, desc: "A bow shot laced with a naleen-grade aphrodisiac: 15 lust now (+5 a level), then 5 lust a turn for 3 turns." },
+        { lvl: 5,  key: "hide",    name: "Hunter’s Hide",       energy: 10, desc: "She slips into cover. Her next bow shot comes from hiding and hits 50% harder (double once she has Ambush)." },
+        { lvl: 6,  key: "opening", name: "Opening Shot",        passive: true, desc: "With a bow, she looses a free arrow at the start of every fight, before anyone else moves." },
+        { lvl: 7,  key: "ambush",  name: "Ambush",              passive: true, desc: "Her shots from hiding, her Opening Shot, and any shot at a blinded foe do double damage." },
+        { lvl: 8,  key: "pin",     name: "Pinning Shot",        energy: 20, desc: "An arrow through a foot or a wing: staggers the target for 2 turns and trips it." },
+        { lvl: 9,  key: "prof3",   name: "Bow Proficiency III", passive: true, desc: "+3 more Aim, and her bow shots hit another 10% harder." },
+        { lvl: 10, key: "blind",   name: "Flash Arrow",         energy: 20, desc: "A bow shot with a flash charge in the head: blinds the target for 2 turns (+1 every 3 levels). Sets up Ambush." },
+        { lvl: 11, key: "volley",  name: "Volley",              energy: 25, desc: "Three arrows nocked at once: a shot at every foe for 70% damage each." },
+        { lvl: 12, key: "prof4",   name: "Bow Proficiency IV",  passive: true, desc: "+3 more Aim, and her bow shots hit another 10% harder." },
+        { lvl: 13, key: "mark",    name: "Hunter’s Mark",       energy: 10, desc: "She marks one foe for the rest of the fight. Her shots at it hit 30% harder, and Steele’s side learns where to aim." },
+        { lvl: 14, key: "barbs",   name: "Barbed Heads",        passive: true, desc: "Her Poisoned and Aphrodisiac Arrows last 2 turns longer and tick 50% harder." },
+        { lvl: 15, key: "boom",    name: "Explosive Arrows",    energy: 30, desc: "The big one: an arrow that blows up on impact. 150% damage to the target, half that to every other foe, and the target burns for 3 turns." }
+    ];
+    function huntKit(id, lvl) {
+        if (!ROSTER[id] || ROSTER[id].careers.indexOf("hunt") < 0) return [];
+        return HUNT.filter(function (h) { return h.lvl <= lvl; });
+    }
+    function huntDef(key) { return HUNT.filter(function (h) { return h.key === key; })[0]; }
+    function huntHas(me, key) { var h = huntDef(key); return !!h && !!me && ROSTER[me.__tnParty] && ROSTER[me.__tnParty].careers.indexOf("hunt") >= 0 && (Number(me.level) || 1) >= h.lvl; }
 
     // ---------------------------------------------------------------------------
     // Combat bits shared by Steele's new perks, the followers and the healer track
@@ -333,6 +364,12 @@
         return P(function () {
             var w = c.inventory.equippedItems.rangedWeapon;
             return !!w && !isEmptyItem(w);
+        }, false);
+    }
+    function hasBow(c) {
+        return P(function () {
+            var w = c.inventory.equippedItems.rangedWeapon;
+            return !!w && !isEmptyItem(w) && w.hasFlag(GLOBAL.ITEM_FLAG_BOW_WEAPON);
         }, false);
     }
     function isEmptyItem(it) {
@@ -571,10 +608,45 @@
         });
     }
     function itemFrom(saveObj) { return P(function () { return window.Serialization.loadSaveObject(JSON.parse(JSON.stringify(saveObj))); }, null); }
+    // The game has no fighting Steph, so she's built from the game's plain Creature.
+    var CreatureCtor = null;
+    function creatureCtor() {
+        if (CreatureCtor) return CreatureCtor;
+        P(function () {
+            var p = Object.getPrototypeOf(window.chars.PENNY);
+            while (p) {
+                var ok = P(function () { return new p.constructor().getClassName() === "Creature"; }, false);
+                if (ok) { CreatureCtor = p.constructor; return; }
+                p = Object.getPrototypeOf(p);
+            }
+        });
+        return CreatureCtor;
+    }
+    function stephStage() { return P(function () { return window.tnStephBust(); }, 0) || 0; }
+    function stephBust() { return P(function () { return window.stephBustDisplay(stephStage()); }, "") || "STEPH"; }
+    function makeSteph() {
+        var C = creatureCtor();
+        if (!C) return null;
+        return P(function () {
+            var x = new C();
+            x.short = "Steph"; x.a = ""; x.capitalA = ""; x.originalRace = "human";
+            x.long = "Steph Irson, the Galactic Huntress, bow in hand.";
+            x.level = 1;
+            x.physiqueRaw = 4; x.reflexesRaw = 5; x.aimRaw = 6; x.intelligenceRaw = 3; x.willpowerRaw = 3; x.libidoRaw = 50;
+            x.mf = function (m, f) { return f; };
+            x.mfn = function (m, f) { return f; };
+            // bustDisplay is a getter on the game's characters, so it is replaced on this copy only.
+            P(function () { Object.defineProperty(x, "bustDisplay", { get: stephBust, configurable: true }); });
+            P(function () { x.createVagina(); });
+            var eq = x.inventory.equippedItems;
+            eq.meleeWeapon = window.Serialization.loadSaveObject({ classInstance: "Knife", quantity: 1 });
+            return x;
+        }, null);
+    }
     function buildCopy(id) {
         var src = real(id);
         if (!src) return null;
-        var c = P(function () {
+        var c = ROSTER[id].built ? makeSteph() : P(function () {
             var C = Object.getPrototypeOf(src).constructor;
             var x = new C();
             x.loadSaveObject(JSON.parse(JSON.stringify(src.getSaveObject())));
@@ -588,7 +660,7 @@
         var r = fol(id), lv = level(id), base = P(function () { return Number(src.level) || 1; }, 1);
         var gained = Math.max(0, lv - base);
         if (gained > 0) {
-            var cs = combatCareers(id);
+            var cs = statCareers(id);
             cs.forEach(function (career) {
                 var w = STAT_WEIGHTS[career];
                 Object.keys(w).forEach(function (k) {
@@ -606,6 +678,13 @@
         });
         // Followers with no weapon of their own fight with what nature gave them, not the game's "rock".
         if (id === "VARMINTPET") applyVarmintGender(c);
+        if (id === "STEPH") P(function () {
+            var eq = c.inventory.equippedItems;
+            if (!eq.rangedWeapon || isEmptyItem(eq.rangedWeapon)) eq.rangedWeapon = window.Serialization.loadSaveObject({ classInstance: "PrimitiveBow", quantity: 1 });
+            var profs = ["prof1", "prof2", "prof3", "prof4"].filter(function (k) { return huntHas(c, k); }).length;
+            // Each Bow Proficiency adds 3 Aim, within the game's usual cap of 5 per level.
+            c.aimRaw = Math.min((Number(c.aimRaw) || 0) + 3 * profs, 5 * (Number(c.level) || 1));
+        });
         if (ROSTER[id].natural) P(function () {
             var eq = c.inventory.equippedItems;
             if (eq.meleeWeapon) return;
@@ -730,6 +809,122 @@
                 break;
         }
     }
+    // ---------------------------------------------------------------------------
+    // Huntress track in action
+    // ---------------------------------------------------------------------------
+    function huntScale(me, h) { return Math.max(0, (Number(me.level) || 1) - h.lvl); }
+    function canHunt(me, key) {
+        var h = huntDef(key);
+        if (!h || h.passive || !huntHas(me, key) || !hasBow(me)) return false;
+        return P(function () { return me.energy() >= h.energy; }, true);
+    }
+    function isBlinded(t) { return P(function () { return t.hasStatusEffect("Blinded") || t.isBlind(); }, false); }
+    function bowMult(me) { return 1 + 0.1 * ["prof1", "prof2", "prof3", "prof4"].filter(function (k) { return huntHas(me, k); }).length; }
+    // One bow shot with everything the track adds: proficiency, hiding, Ambush, Hunter's Mark.
+    function huntShot(me, t, mult, opts) {
+        opts = opts || {};
+        var m = bowMult(me) * (mult || 1), memo = fightMemo(), note = "";
+        var hidden = !!me.__tnHidden || !!opts.fromHiding;
+        var ambush = huntHas(me, "ambush") && (hidden || isBlinded(t));
+        if (ambush) { m *= 2; note = "<b>Ambush!</b> "; }
+        else if (hidden) { m *= 1.5; note = "From cover! "; }
+        if (!opts.keepHidden) me.__tnHidden = false;
+        if (memo.mark && memo.mark === t) m *= 1.3;
+        if (note) out(note);
+        return rangedOn(me, t, { mult: m });
+    }
+    function huntDot(me, t, kind, hp, lust, turns) {
+        if (huntHas(me, "barbs")) { turns += 2; hp = Math.round(hp * 1.5); lust = Math.round(lust * 1.5); }
+        addDot(t, { kind: kind, hp: hp, lust: lust, left: turns });
+    }
+    function doHunt(me, key, live, target) {
+        var h = huntDef(key), s = huntScale(me, h), nm = cap(nameOf(me)), memo = fightMemo();
+        if (!target || !alive(target)) target = steeleTarget(live) || weakest(live);
+        P(function () { me.energy(-h.energy); });
+        switch (key) {
+            case "poison":
+                outFirst(nm + " nocks an arrow with a dark, glistening head and lets it fly at " + nameOf(target) + ". <b>Poisoned Arrows!</b>", me);
+                if (huntShot(me, target, 1) !== false && alive(target)) {
+                    if (isRobot(target)) out("The venom just beads on " + nameOf(target) + "’s plating.");
+                    else { huntDot(me, target, "poison", 5 + s, 0, 3); out(cap(nameOf(target)) + " is poisoned!"); }
+                }
+                break;
+            case "aphro":
+                outFirst(nm + " draws a pink-tipped arrow and puts it into " + nameOf(target) + ". <b>Aphrodisiac Arrows!</b>", me);
+                if (huntShot(me, target, 1) !== false && alive(target)) {
+                    P(function () { target.lust(15 + 5 * s); });
+                    huntDot(me, target, "aphrodisiac", 0, 5, 3);
+                    out(cap(nameOf(target)) + " flushes hot.");
+                }
+                break;
+            case "hide":
+                me.__tnHidden = true;
+                outFirst(nm + " drops low and melts into the nearest cover. <b>Hunter’s Hide!</b> Her next shot comes from hiding.", me);
+                break;
+            case "pin":
+                outFirst(nm + " aims low. <b>Pinning Shot!</b>", me);
+                if (huntShot(me, target, 1) !== false && alive(target)) {
+                    P(function () { CA().applyStagger(target, 2); });
+                    P(function () { if (CA().applyTrip) CA().applyTrip(target); });
+                    out(cap(nameOf(target)) + " is pinned in place!");
+                }
+                break;
+            case "blind":
+                outFirst(nm + " fires a flash-tipped arrow at " + nameOf(target) + "’s face. <b>Flash Arrow!</b>", me);
+                if (huntShot(me, target, 1) !== false && alive(target)) {
+                    if (P(function () { return target.hasBlindImmunity(); }, false)) out(cap(nameOf(target)) + " doesn’t even blink.");
+                    else { P(function () { CA().applyBlind(target, 2 + Math.floor(s / 3)); }); out(cap(nameOf(target)) + " can’t see a thing!"); }
+                }
+                break;
+            case "volley":
+                outFirst(nm + " nocks three arrows at once and sweeps the bow across the field. <b>Volley!</b>", me);
+                live.forEach(function (t, n) { if (alive(t)) huntShot(me, t, 0.7, { keepHidden: n < live.length - 1 }); });
+                me.__tnHidden = false;
+                break;
+            case "mark":
+                memo.mark = target;
+                outFirst(nm + " studies " + nameOf(target) + " and calls out where to hit. <b>Hunter’s Mark!</b> Her shots at it hit harder for the rest of the fight.", me);
+                break;
+            case "boom":
+                outFirst(nm + " pulls a fat, blinking arrow from the bottom of her quiver. <i>“Fire in the hole!”</i> <b>Explosive Arrows!</b>", me);
+                huntShot(me, target, 1.5);
+                live.forEach(function (t) { if (t !== target && alive(t)) { out("The blast catches " + nameOf(t) + "!"); rangedOn(me, t, { mult: bowMult(me) * 0.75 }); } });
+                if (alive(target)) { addDot(target, { kind: "fire", hp: 6 + 2 * s, lust: 0, left: 3 }); out(cap(nameOf(target)) + " is on fire!"); }
+                break;
+        }
+    }
+    function huntPick(me, live) {
+        if (!hasBow(me)) return null;
+        var memo = fightMemo();
+        var big = live.slice().sort(function (a, b) { return P(function () { return b.HP() - a.HP(); }, 0); })[0];
+        if (live.length >= 2 && canHunt(me, "boom") && roll(2) === 0) return { key: "boom", target: big };
+        if (live.length >= 3 && canHunt(me, "volley")) return { key: "volley" };
+        if (me.__tnHidden) return null;
+        var blinded = live.filter(isBlinded);
+        if (blinded.length && huntHas(me, "ambush")) return { key: "shot", target: weakest(blinded) };
+        if (canHunt(me, "mark") && !(memo.mark && alive(memo.mark)) && big && P(function () { return big.HPMax() > 2 * window.pc.HPMax(); }, false)) return { key: "mark", target: big };
+        var opts = [];
+        var clean = live.filter(function (t) { return !dotsOn(t).length; });
+        var meat = clean.filter(function (t) { return !isRobot(t); });
+        if (meat.length && canHunt(me, "poison")) opts.push({ key: "poison", target: weakest(meat) });
+        if (clean.length && canHunt(me, "aphro")) opts.push({ key: "aphro", target: clean[0] });
+        if (canHunt(me, "blind")) { var seeing = live.filter(function (t) { return !isBlinded(t) && !P(function () { return t.hasBlindImmunity(); }, false); }); if (seeing.length) opts.push({ key: "blind", target: big && seeing.indexOf(big) >= 0 ? big : seeing[0] }); }
+        if (canHunt(me, "pin") && roll(3) === 0) opts.push({ key: "pin", target: big });
+        if (canHunt(me, "hide") && roll(3) === 0) opts.push({ key: "hide" });
+        if (opts.length && roll(100) < 60) return pick(opts);
+        return null;
+    }
+    // Opening Shot: one free arrow as the fight starts, before anyone moves.
+    function openingShots() {
+        partyInFight().forEach(function (me) {
+            if (!huntHas(me, "opening") || !hasBow(me) || !alive(me)) return;
+            var live = liveOf(P(function () { return CM().getHostileActors(); }, []));
+            if (!live.length) return;
+            var t = live.slice().sort(function (a, b) { return P(function () { return b.HP() - a.HP(); }, 0); })[0];
+            out(cap(nameOf(me)) + " already has an arrow on the string. Before anyone else can move, she lets it fly at " + nameOf(t) + ". <b>Opening Shot!</b>");
+            huntShot(me, t, 1, { fromHiding: huntHas(me, "ambush") });
+        });
+    }
     function addDot(t, d) {
         var m = fightMemo();
         m.dots.forEach(function (x) { if (x.target === t && x.kind === d.kind) x.left = 0; });
@@ -822,7 +1017,8 @@
             }
         }
         var useRanged = hasRanged(me) && (!canMelee(me, target) || P(function () { return me.aim() >= me.physique() || me.isMeleeDisarmed(); }, false));
-        if (useRanged) P(function () { CA().RangedAttack(me, target); });
+        if (useRanged && me.__tnParty === "STEPH" && hasBow(me)) huntShot(me, target, 1);
+        else if (useRanged) P(function () { CA().RangedAttack(me, target); });
         else {
             P(function () { CA().MeleeAttack(me, target); });
             if (me.__tnParty === "DANE" && fol("DANE").gear.offhand && alive(target)) {
@@ -862,6 +1058,95 @@
         if (offense.length && roll(100) < 65) return pick(offense);
         return null;
     }
+    // ---------------------------------------------------------------------------
+    // Tease order: the game's own tease formula (10 + level + half sexiness, capped at 30% of
+    // the foe's lust max + lust defense, 0.7x per level the foe has on them), tease damage
+    // through the game's damage system so resistances count, and the same Charmed rule as
+    // Steele's teases. The roll is the game's: tease skill / 2 + d20 against willpower / 2 + 10.
+    // ---------------------------------------------------------------------------
+    var NO_TEASE = { TIKA: "Tika is a nurse droid. Teasing isn’t in her programming.", VARMINTPET: "Your varmint has no idea how to tease anyone." };
+    function teaseBlock(me) {
+        var id = me && me.__tnParty;
+        if (id && NO_TEASE[id]) return NO_TEASE[id];
+        if (P(function () { return me.hasStatusEffect("Tease Lock"); }, false)) return cap(nameOf(me)) + " can’t tease right now.";
+        return "";
+    }
+    function canTease(me) { return !teaseBlock(me); }
+    function plural(t) { return P(function () { return !!t.isPlural; }, false); }
+    function vs(t, one, many) { return plural(t) ? many : one; }
+    function teaseLine(me, t) {
+        var N = cap(nameOf(me)), T = nameOf(t), my = poss(me);
+        var tits = P(function () { return me.biggestTitSize(); }, 0) > 2;
+        var cock = P(function () { return me.hasCock(); }, false), pussy = P(function () { return me.hasVagina(); }, false);
+        var lines = [
+            N + " blows " + T + " a kiss and follows it with a slow, knowing wink.",
+            N + " looks " + T + " up and down, slowly, and makes sure " + T + " " + vs(t, "notices", "notice") + ".",
+            N + " turns side-on and gives " + T + " a long, playful wiggle of " + my + " backside."
+        ];
+        if (tits) lines.push(N + " pushes " + my + " chest out and gives it a slow shake for " + T + ", smiling the whole time.");
+        if (cock) lines.push(N + " runs a hand down to " + my + " crotch and gives the bulge there a slow, shameless squeeze, eyes locked on " + T + ".");
+        else if (pussy) lines.push(N + " trails a hand down " + my + " body and lower, letting out a soft, needy sound in " + T + "’s direction.");
+        return pick(lines);
+    }
+    function teaseDamage(me, t) {
+        var f = 10 + (Number(me.level) || 1) + P(function () { return me.sexiness(); }, 0) / 2;
+        f += P(function () { return me.statusEffectv4("Heat"); }, 0) || 0;
+        var w = Math.round(P(function () { return t.lustMax(); }, 100) / 100 * 30) + P(function () { return t.lustDef(); }, 0);
+        if (P(function () { return t.isParalyzed(); }, false)) f *= 1.25;
+        if (P(function () { return t.isTripped(); }, false)) f *= 1.25;
+        for (var gap = (Number(t.level) || 1) - (Number(me.level) || 1); gap > 0; gap--) f *= 0.7;
+        return { f: Math.max(0, Math.min(f, w)), w: w };
+    }
+    // Tease Restore (TN_TeaseRestore) brings back the Flash game's tease rules for Steele.
+    // When it's on, crewmates follow its "Classic hit chance" and "Ignore enemy lust defense"
+    // switches too. Its practice damage can't apply: only Steele has tease practice counts.
+    function restorePart(key) {
+        if (P(function () { return data().opts.crewRestore === false; }, false)) return false;
+        var tr = window.tnTeaseRestore;
+        var s = tr && typeof tr.settings === "function" ? P(function () { return tr.settings(); }, null) : null;
+        return !!(s && s.active !== false && s[key] === true);
+    }
+    function classicTeaseRoll(me, t) {
+        var bonus = 0;
+        if (P(function () { return me.hasPheromones(true); }, false)) bonus += Number(P(function () { return me.pheromoneLevel(true); }, 0)) || 0;
+        var defend = (Number(P(function () { return t.willpower(); }, 0)) || 0) / 2 + roll(20) + 1;
+        var attack = (Number(me.level) || 1) * 2.5 + 10 + (Number(P(function () { return me.sexiness(); }, 0)) || 0) + bonus;
+        return defend <= attack;
+    }
+    function teaseRoll(me, t) {
+        var bonus = P(function () { return t.isTripped() || t.isStaggered(); }, false) ? 10 : 0;
+        var skill = P(function () { return me.teaseSkill(); }, 0), resist = P(function () { return t.teaseResistSkill(); }, 0);
+        if (skill / 2 + roll(20) + 1 + bonus >= resist / 2 + 10) return true;
+        // Like Tease Restore does for Steele: a miss gets the old Flash roll too.
+        return restorePart("hit") && classicTeaseRoll(me, t);
+    }
+    // Runs fn with Tease Restore's lust defense hook skipping this target's defense once,
+    // the same way it does for Steele's own teases.
+    function withoutLustDef(t, fn) {
+        var hook = window.tnTeaseLustDef;
+        if (!restorePart("lustDef") || typeof hook !== "function") return fn();
+        var used = false;
+        window.tnTeaseLustDef = function (def, target) {
+            if (!used && target === t) { used = true; return 0; }
+            return hook(def, target);
+        };
+        try { return fn(); } finally { window.tnTeaseLustDef = hook; }
+    }
+    function crewTease(me, t) {
+        if (!t || !alive(t)) return;
+        var T = cap(nameOf(t));
+        outFirst(teaseLine(me, t), me);
+        if (P(function () { return t.isLustImmune === true; }, false)) { out("<b>" + T + " " + vs(t, "doesn’t", "don’t") + " seem to care for the display.</b>"); return; }
+        var charmed = P(function () { return t.hasStatusEffect("Charmed"); }, false);
+        if (!charmed && !teaseRoll(me, t)) { out(T + " " + vs(t, "resists", "resist") + " " + nameOf(me) + "’s display... this time."); return; }
+        var d = teaseDamage(me, t);
+        P(function () {
+            if (d.f === d.w && !charmed) t.createStatusEffect("Charmed", 0, 0, 0, 0, false, "Icon_Charmed", "The next tease attack cannot be resisted.", true, 0, GLOBAL.STATUS_BAD);
+            else if (charmed) t.removeStatusEffect("Charmed");
+        });
+        out(T + " " + vs(t, "flushes", "flush") + ", eyes lingering on " + nameOf(me) + ".");
+        P(function () { withoutLustDef(t, function () { window.applyDamage({ baseDamage: damageCollection({ tease: d.f }), attacker: me, target: t, outputMinimal: true, special: "TEASE" }); }); });
+    }
     function partyTurn(me, allies, foes) {
         var live = liveOf(foes);
         if (!live.length) return;
@@ -872,11 +1157,14 @@
             if (o.kind === "guard") { outFirst(cap(nameOf(me)) + " stays on guard, watching your back.", me); return; }
             if (o.kind === "melee" || o.kind === "ranged") {
                 var t = o.target && alive(o.target) ? o.target : (steeleTarget(live) || weakest(live));
-                if (o.kind === "ranged" && hasRanged(me)) P(function () { CA().RangedAttack(me, t); });
+                if (o.kind === "ranged" && me.__tnParty === "STEPH" && hasBow(me)) huntShot(me, t, 1);
+                else if (o.kind === "ranged" && hasRanged(me)) P(function () { CA().RangedAttack(me, t); });
                 else basicAttack(me, live, t);
                 return;
             }
+            if (o.kind === "tease" && canTease(me)) { crewTease(me, o.target && alive(o.target) ? o.target : (steeleTarget(live) || weakest(live))); return; }
             if (o.kind === "heal" && canHeal(me, o.key)) { doHeal(me, o.key, allies, live, o.target); return; }
+            if (o.kind === "hunt" && canHunt(me, o.key)) { doHunt(me, o.key, live, o.target && alive(o.target) ? o.target : null); return; }
             if (o.kind === "special") {
                 var at = specialsFor(me).filter(function (x) { return x.ButtonName === o.name; })[0];
                 if (at) { useSpecial(me, at, allies, live, o.target); return; }
@@ -887,6 +1175,11 @@
         if (ROSTER[id].careers.indexOf("heal") >= 0) {
             var hp = healerPick(me, allies, live);
             if (hp) { doHeal(me, hp.key, allies, live, hp.target); return; }
+        }
+        if (ROSTER[id].careers.indexOf("hunt") >= 0) {
+            var hu = huntPick(me, live);
+            if (hu && hu.key === "shot") { outFirst(cap(nameOf(me)) + " lines up on " + nameOf(hu.target) + " while it can’t see her.", me); huntShot(me, hu.target, 1); return; }
+            if (hu) { doHunt(me, hu.key, live, hu.target); return; }
         }
         var sp = specialsFor(me);
         if (sp.length && roll(100) < 35) { useSpecial(me, pick(sp), allies, live); return; }
@@ -922,9 +1215,21 @@
                     var pc = window.pc;
                     if (partyInFight().length && modOn() && !(pc.isStunned() || pc.isParalyzed() || pc.isGrappled())) {
                         var slot = freeSlot([12, 13, 11, 10]);
-                        if (slot >= 0) window.addButton(slot, "Party", partyCombatMenu, null, "Your Party", "Give your crew their orders for this round, switch them between Orders and Own Thing, or hear what they think of this fight.\n\nThis doesn't use up your turn.");
+                        if (slot >= 0) window.addButton(slot, "Party", partyCombatMenu, "Your Party", "Give your crew their orders for this round, switch them between Orders and Own Thing, or hear what they think of this fight.\n\nThis doesn't use up your turn.");
                     }
                 } catch (err) { dbg("menu: " + err); }
+                return res;
+            };
+        });
+        wrap(cc, "earnXP", "__tnParty", function (orig) {
+            return function () {
+                var res = orig.apply(this, arguments);
+                try {
+                    if (modOn()) {
+                        var lines = awardXP();
+                        if (lines.length) res = String(res == null ? "" : res) + lines.map(function (l) { return '<div class="change_xp">' + l + "</div>"; }).join("");
+                    }
+                } catch (err) { dbg("xp report: " + err); }
                 return res;
             };
         });
@@ -952,9 +1257,11 @@
                             if (copy) { CM().addFriendlyActor(copy); names.push(srcClass); }
                         });
                     }
-                    if (partyInFight().length) hookContainer(container());
+                    if (partyInFight().length || (modOn() && tikaWorn())) hookContainer(container());
                 } catch (err) { dbg("begin: " + err); }
-                return orig.apply(this, arguments);
+                var res = orig.apply(this, arguments);
+                try { if (modOn() && partyInFight().length) openingShots(); } catch (err) { dbg("opening: " + err); }
+                return res;
             };
         });
         wrap(C, "postCombat", "__tnCrewParty", function (orig) {
@@ -975,8 +1282,8 @@
         }, false);
     }
     function giveXP(id, amount) {
-        if (ROSTER[id] && ROSTER[id].grow) { level(id); return; }
         var r = fol(id), before = level(id);
+        if (before >= MAX_LEVEL) return { name: ROSTER[id].name, max: true };
         r.xp = (Number(r.xp) || 0) + amount;
         while (r.lvl < MAX_LEVEL && r.xp >= xpMax(r.lvl)) { r.xp -= xpMax(r.lvl); r.lvl++; }
         if (r.lvl >= MAX_LEVEL) r.xp = Math.min(r.xp, xpMax(MAX_LEVEL));
@@ -984,21 +1291,30 @@
             grantPoints(id);
             lastNews.push(ROSTER[id].name + " reached level " + r.lvl + "!");
         }
+        return { name: ROSTER[id].name, xp: amount, up: r.lvl > before ? r.lvl : 0 };
     }
+    // Nest asked to see what each party member earned, so the fight's report gets a line for each of them.
     function awardXP() {
+        var m = fightMemo();
+        if (m.xpDone) return [];
         var party = partyInFight();
         var worn = modOn() && tikaWorn() && !party.some(function (c) { return c.__tnParty === "TIKA"; });
-        if (!party.length && !worn) return;
+        if (!party.length && !worn) return [];
         var hostiles = P(function () { return CM().getHostileActors(); }, []) || [];
         var won = hostiles.length && hostiles.every(function (h) { return !alive(h); }) && alive(window.pc);
-        if (!won) return;
+        if (!won) return [];
         var xp = 0;
         hostiles.forEach(function (h) { xp += Number(P(function () { return h.XP(); }, 0)) || 0; });
         xp = Math.round(xp);
-        if (xp <= 0) return;
-        party.forEach(function (c) { giveXP(c.__tnParty, xp); });
-        if (worn) giveXP("TIKA", Math.max(1, Math.round(xp / 2)));
+        if (xp <= 0) return [];
+        m.xpDone = true;
+        var got = party.map(function (c) { return giveXP(c.__tnParty, xp); });
+        if (worn) { var g = giveXP("TIKA", Math.max(1, Math.round(xp / 2))); g.worn = true; got.push(g); }
         save();
+        return got.map(function (g) {
+            if (g.max) return g.name + " is at max level and earns no more XP.";
+            return g.name + (g.worn ? " (riding along as your accessory)" : "") + ": <b>" + g.xp.toLocaleString() + " XP</b> gained!" + (g.up ? " <b>" + g.name + " reached level " + g.up + "!</b>" : "");
+        });
     }
 
     // ---------------------------------------------------------------------------
@@ -1225,6 +1541,37 @@
             foe: { plant: ["That plant is a remarkable specimen. Please try not to destroy all of it."], any: ["I’m not much of a fighter, but I’ll do my best!", "{foe}. Fascinating. And hostile. Mostly hostile.", "Stay behind me. Or, um, I’ll stay behind you."] }
         }
     };
+    // Steph's lines follow her show (the StephIrson mod's episodes): nothing about mutations before
+    // her second episode, then ears with the gray goo lips and eyes (2; Nest: ears only after episode 2), New Texas chest (3), cockvine tail (4),
+    // Uveto (5). Each later stage keeps the earlier stages' lines.
+    function stephTalk() {
+        var st = stephStage();
+        var loc = {
+            tavros: ["Tavros! Fans, cameras, and a decent coffee. Let’s not linger, {pc}."],
+            mhenga: st >= 2 ? ["Mhen’ga. The last time I came here, I left with ears. Keep an eye out for naleen, yeah?"] : ["Mhen’ga! Jungle, mud, and things that bite. My kind of set."],
+            tarkus: st >= 2 ? ["Tarkus. If a gray goo so much as looks at my lips again, I’m shooting it."] : ["Tarkus. Junk, raskvel, and a lot of things that want to eat my camera."],
+            texas: st >= 3 ? ["New Texas. Don’t. Say. Anything. About. My. Chest."] : ["New Texas. Big cows, big bulls, and I’m told nobody here takes no for an answer. Charming."],
+            myrellion: st >= 4 ? ["Myrellion. Watch the caves, {pc}. Last time, I came out with a passenger." , "Stay off the cave floor. Ask me how I know."] : ["Myrellion. Bug wars and gold myr honey. The ratings would be insane."],
+            uveto: st >= 5 ? ["Uveto. Cold enough to freeze my tail off. Shame it’s attached."] : ["Uveto. I packed my warmest thong. Kidding. Mostly."],
+            ship: ["Nice to be off camera for once, {pc}."],
+            any: ["Quiet, {pc}. Hunters listen first.", "Tracks. Fresh ones. We’re not alone out here.", "The Galactic Huntress, live on location. Don’t mind me, keep walking."]
+        };
+        if (st >= 2) loc.any.push("My ears are picking up something. Off to the left.");
+        if (st >= 4) loc.any.push("Sorry, the tail has opinions. I’ll keep it in check.");
+        var foe = {
+            robot: ["Robots. Arrows don’t poison metal, so I’ll aim for the joints."],
+            big: ["Now THAT is a trophy. Steady, {pc}. I want one clean shot.", "Big one. Keep it busy and I’ll find the soft spot."],
+            goo: st >= 2 ? ["Goo. Oh, I have history with goo. Stand back."] : ["Goo? Arrows go right through. Hit it with something else."],
+            naleen: st >= 1 ? ["Naleen! Keep its eyes off me, {pc}. I’m not going through that twice."] : ["Naleen! Don’t look in its eyes. Trust me on this one."],
+            plant: st >= 4 ? ["Is that a cockvine? Nope. Shoot it. Shoot it now."] : ["Careful with that plant, {pc}. Everything on this frontier wants to grab you."],
+            pirate: ["Pirates. Lovely. Smile for the camera, boys.", "Thugs with guns. Old school beats new school, {pc}. Watch."],
+            any: ["Crikey, look at this one! Let’s bag it.", "Stay still, {foe}. This won’t hurt. Much.", "Arrow’s on the string. Say when, {pc}."]
+        };
+        if (st >= 3) foe.any.push("Ugh, the chest throws my aim off. Give me a second.");
+        if (st >= 4) foe.any.push("Easy, tail. We shoot first, play later.");
+        return { loc: loc, foe: foe };
+    }
+    Object.defineProperty(TALK, "STEPH", { get: stephTalk, enumerable: true });
     function locKey() {
         if (P(function () { return window.InShipInterior(); }, false)) return "ship";
         var p = String(P(function () { return window.rooms[window.currentLocation].planet; }, "") || "").toUpperCase();
@@ -1270,9 +1617,14 @@
     // Follower logos (Nest's designs). 64x64, drawn in the text colour.
     // ---------------------------------------------------------------------------
     function svg(body) { return '<svg viewBox="0 0 64 64" width="100%" height="100%" fill="currentColor" xmlns="http://www.w3.org/2000/svg">' + body + "</svg>"; }
-    var BOT_HEAD = 'M18 18h26a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8z' +
-        'M20 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M34 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M24 40h14a2 2 0 0 1 0 4H24a2 2 0 0 1 0-4z';
-    var PLUS_BADGE = 'M49 38a12 12 0 1 0 0.01 0z M46 41h6v5h5v6h-5v5h-6v-5h-5v-6h5z';
+    // Nest's ask: the plus badge sits a little lower, and the head has a thin gap cut around it,
+    // so the whole plus shows instead of its top arm running into the head.
+    var PLUS_BADGE = 'M49 40a12 12 0 1 0 0.01 0z M46 43h6v5h5v6h-5v5h-6v-5h-5v-6h5z';
+    var EYES = 'M20 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M34 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z';
+    var TIKA_HEAD = 'M18 18h26a8 8 0 0 1 8 8V38.33A14 14 0 0 0 35.14 50H18a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8z ' + EYES +
+        ' M24 40h12a2 2 0 0 1 0 4H24a2 2 0 0 1 0-4z';
+    var ZERO_HEAD = 'M24 18h26a8 8 0 0 1 8 8V41.28A14 14 0 0 0 35.14 50H24a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8z' +
+        ' M26 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M40 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M30 40h6a2 2 0 0 1 0 4H30a2 2 0 0 1 0-4z';
     function swordAt(angle, bolts) {
         return '<g transform="rotate(' + angle + ' 32 32)">' +
             '<path d="M29 9L32 2l3 7v31h-6z"/><rect x="21" y="40" width="22" height="4" rx="2"/>' +
@@ -1282,11 +1634,11 @@
     }
     var LOGOS = {
         tika: function () { return svg('<rect x="29" y="6" width="4" height="12" rx="2"/><circle cx="31" cy="6" r="4"/>' +
-            '<path fill-rule="evenodd" d="' + BOT_HEAD + '"/><path fill-rule="evenodd" d="' + PLUS_BADGE + '"/>'); },
+            '<path fill-rule="evenodd" d="' + TIKA_HEAD + '"/><path fill-rule="evenodd" d="' + PLUS_BADGE + '"/>'); },
         zeroplus: function () { return svg('<path d="M14 46C3 44 2 26 9 15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>' +
             '<circle cx="10" cy="11" r="6"/>' +
-            '<g transform="translate(6 0)"><rect x="29" y="6" width="4" height="12" rx="2"/><circle cx="31" cy="6" r="4"/>' +
-            '<path fill-rule="evenodd" d="' + BOT_HEAD + '"/></g><path fill-rule="evenodd" d="' + PLUS_BADGE + '"/>'); },
+            '<g transform="translate(6 0)"><rect x="29" y="6" width="4" height="12" rx="2"/><circle cx="31" cy="6" r="4"/></g>' +
+            '<path fill-rule="evenodd" d="' + ZERO_HEAD + '"/><path fill-rule="evenodd" d="' + PLUS_BADGE + '"/>'); },
         penny: function () { return svg('<rect x="10" y="16" width="46" height="10" rx="2"/><rect x="50" y="12" width="3" height="4"/><rect x="12" y="12" width="4" height="4"/>' +
             '<rect x="12" y="26" width="30" height="5"/><path d="M14 31h14l-4 17H10z"/>' +
             '<path d="M28 31q1 9 10 9v-9" fill="none" stroke="currentColor" stroke-width="3"/><rect x="31" y="31" width="2" height="5"/>' +
@@ -1295,15 +1647,26 @@
             var tail = '<path d="M30 59c-4 2-7 3-6 5 4 0 7-2 8-4z"/>';
             return svg(two ? swordAt(-35, false) + swordAt(35, false) + '<path d="M29 4h6l-3 6h4l-7 10 2-7h-3z"/>' : swordAt(35, true) + '<g transform="rotate(35 32 32)">' + tail + "</g>");
         },
-        anno: function () { return svg('<path opacity="0.6" d="M22 20C14 24 10 34 12 44c1 8 4 14 8 18l8-4c-4-6-5-14-4-22 1-8 4-14 10-17-4-2-8-1-12 1z"/>' +
-            '<path opacity="0.6" d="M15 30c-2 6-2 14 1 22M19 27c-2 8-1 18 2 27" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-            '<path d="M23 24L22 3l11 15z M31 18L38 1l4 21z"/>' +
-            '<path d="M30 18c10-2 16 4 17 10l7 5c1 2-1 4-4 4l-4 1c0 5-4 9-9 9v9H26l1-10c-6-4-8-12-6-19 2-6 5-8 9-9z"/>'); },
-        feruze: function () { return svg('<path d="M10 32C10 14 54 14 54 32c-4 0-5 3-8 3s-4-3-7-3-4 3-7 3-4-3-7-3-4 3-7 3-5-3-8-3z"/>' +
-            '<path d="M16 36c-2 8 2 14-1 24M25 36c-1 8 3 15 0 24M39 36c1 8-3 15 0 24M48 36c2 8-2 14 1 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'); },
+        // Nest's ask: an A in a circle with Anubis-style canid ears on top.
+        anno: function () { return svg('<g transform="translate(3.2 3) scale(0.9)">' +
+            '<path fill-rule="evenodd" d="M15.0 28.4Q13.5 14.2 18.0 0.0Q23.6 9.6 29.2 19.2ZM17.0 22.9L19.9 13.4L23.4 18.7Z"/><path fill-rule="evenodd" d="M34.8 19.2Q40.4 9.6 46.0 0.0Q50.5 14.2 49.0 28.4ZM40.6 18.7L44.1 13.4L47.0 22.9Z"/><circle cx="32" cy="39" r="21" fill="none" stroke="currentColor" stroke-width="4"/><text x="32" y="49" text-anchor="middle" font-size="28" font-weight="700" font-family="sans-serif">A</text>' +
+            '</g>'); },
+        // Nest's ask: a serrated shark tooth with its root.
+        azra: function () { return svg('<path d="M32 4L30.2 5.2L30.3 6.2L28.4 7.4L28.5 8.4L26.7 9.6L26.8 10.7L25.0 11.9L25.1 12.9L23.3 14.2L23.4 15.2L21.7 16.4L21.8 17.5L20.1 18.8L20.3 19.8L18.6 21.1L18.7 22.2L17.1 23.5L17.3 24.6L15.7 25.9L15.8 27.0L14.3 28.3L14.4 29.5L12.9 30.8L13.1 31.9L11.6 33.3L11.8 34.4L10.3 35.8L10.5 36.9L9.0 38.3L9.3 39.5L7.8 40.9L8.0 42.0C18 44.5 46 44.5 56 42L55.7 39.9L54.7 39.5L54.5 37.3L53.5 36.9L53.2 34.8L52.2 34.4L51.9 32.3L50.9 31.9L50.6 29.8L49.6 29.5L49.2 27.4L48.2 27.0L47.8 24.9L46.7 24.6L46.3 22.5L45.3 22.2L44.8 20.2L43.7 19.8L43.2 17.8L42.2 17.5L41.6 15.5L40.6 15.2L40.0 13.2L38.9 12.9L38.3 11.0L37.2 10.7L36.6 8.7L35.5 8.4L34.9 6.5L33.7 6.2L33.1 4.3Z M8 44.5C18 47 46 47 56 44.5C56 50 51 55 44 55C38 55 35 52.5 32 52.5C29 52.5 26 55 20 55C13 55 8 50 8 44.5Z"/>'); },
+        // Steph: a drawn bow with an arrow on the string.
+        steph: function () { return svg('<path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M20 6C40 14 40 50 20 58"/>' +
+            '<path fill="none" stroke="currentColor" stroke-width="2" d="M20 6L34 32L20 58"/>' +
+            '<path d="M8 30h40v4H8z M48 26l10 6-10 6z M8 27l-4-3h6l4 3z M8 37l-4 3h6l4-3z"/>'); },
+        // Nest's ask: a shark silhouette (side view, gill slits and eye cut out).
+        feruze: function () { return svg('<path fill-rule="evenodd" d="M63 31C58 27 49 25.5 41 25.5L34 10C34 16 32 21 29 25.5C22 26.5 16 28 12 29.5L1 15C4 21 7 26 9 31C7 35 5 39 3 44L13 33.5C20 35.5 27 36.5 33 36.5C30 41 26 46 21 51C29 48 35 43 39 37C47 37 55 35.5 63 33Z' +
+            'M54 29a1.4 1.4 0 1 0 0.01 0z M47 29.5l1.2 0-1 5-1.2 0z M44.5 29.5l1.2 0-1 5-1.2 0z M42 29.5l1.2 0-1 5-1.2 0z"/>'); },
         // My pick for the Overqueen (Nest didn't name one): a raised naga hood with a small crown.
         overqueen: function () { return svg('<path d="M24 6l4 6 4-7 4 7 4-6 1 10H23z"/>' +
             '<path fill-rule="evenodd" d="M32 18c9 0 15 6 15 14 0 6-4 10-8 12l-2 6c4 2 9 3 13 7-6 2-14 3-22 3-6 0-11-1-14-3 5-3 10-5 15-6l-2-7c-5-2-9-6-9-12 0-8 6-14 14-14z M26 29a2.5 2 0 1 0 5 0a2.5 2 0 1 0-5 0z M33 29a2.5 2 0 1 0 5 0a2.5 2 0 1 0-5 0z"/>'); },
+        // Nest's ask: Kase's two cat tails, one hooked over, one flicking up.
+        kase: function () { return svg('<g transform="translate(4 3) scale(0.875)">' +
+            '<path d="M35.8 62.5L33.6 57.9L30.9 53.8L27.8 50.1L24.7 46.8L21.7 43.7L19.0 40.6L16.8 37.6L15.2 34.5L14.2 31.2L14.1 27.4L14.7 23.9L15.8 20.9L17.2 18.3L18.8 16.3L20.4 14.9L21.9 14.1L23.0 13.9L23.7 14.0L24.2 14.4L24.8 15.6L29.2 14.4L28.0 11.7L25.8 9.7L23.1 9.0L20.3 9.4L17.6 10.6L15.1 12.5L12.7 15.1L10.7 18.3L9.0 22.2L7.9 26.6L7.7 31.9L8.7 36.8L10.6 41.2L13.0 45.2L15.8 48.8L18.6 52.3L21.2 55.6L23.5 58.9L25.2 62.1L26.2 65.5Z"/><circle cx="27.0" cy="15.0" r="2.2"/><path d="M37.8 65.3L38.8 61.6L40.5 58.3L42.6 55.3L45.2 52.5L48.1 49.6L51.0 46.7L53.8 43.6L56.1 40.0L57.7 35.8L58.2 31.0L57.9 27.3L57.3 23.9L56.6 20.8L55.8 18.0L55.1 15.5L54.5 13.3L54.1 11.3L54.1 9.5L54.3 7.8L55.0 6.1L51.0 3.9L49.9 6.4L49.3 9.0L49.2 11.6L49.5 14.2L49.9 16.7L50.5 19.4L51.1 22.0L51.5 24.9L51.8 27.8L51.8 31.0L51.3 34.0L50.1 36.6L48.2 39.0L45.8 41.4L42.9 43.9L39.7 46.5L36.4 49.6L33.2 53.2L30.4 57.6L28.2 62.7Z"/><circle cx="53.0" cy="5.0" r="2.2"/>' +
+            '</g>'); },
         letter: function (id) { return svg('<circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/>' +
             '<text x="32" y="43" text-anchor="middle" font-size="30" font-weight="700" font-family="sans-serif">' + esc(ROSTER[id].name.charAt(0)) + "</text>"); },
         empty: function () { return svg('<circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" opacity="0.6"/>' +
@@ -1328,7 +1691,7 @@
     }
     function memberSummary(id) {
         var r = fol(id), lv = level(id);
-        var xpTxt = ROSTER[id].grow ? "grows with Steele" : (lv >= MAX_LEVEL ? "max level" : (Math.floor(r.xp || 0) + " / " + xpMax(lv) + " XP"));
+        var xpTxt = (lv >= MAX_LEVEL ? "max level" : (Math.floor(r.xp || 0) + " / " + xpMax(lv) + " XP"));
         var open = openLevel(id);
         var s = "<b>" + ROSTER[id].name + "</b>, level " + lv + " " + careerLine(id) + " (" + xpTxt + "). " +
             (r.mode === "orders" ? "Takes your orders." : "Does their own thing in fights.");
@@ -1341,7 +1704,9 @@
         if (o.kind === "guard") return "guarding";
         if (o.kind === "melee") return "attacking " + (o.target ? nameOf(o.target) : "your target");
         if (o.kind === "ranged") return "shooting " + (o.target ? nameOf(o.target) : "your target");
+        if (o.kind === "tease") return "teasing " + (o.target ? nameOf(o.target) : "your target");
         if (o.kind === "heal") return healDef(o.key).name + (o.target ? " on " + (isPC(o.target) ? "you" : nameOf(o.target)) : "");
+        if (o.kind === "hunt") return huntDef(o.key).name + (o.target ? " on " + nameOf(o.target) : "");
         if (o.kind === "special") return o.name + (o.target ? " on " + nameOf(o.target) : "");
         return "?";
     }
@@ -1361,7 +1726,7 @@
                 Math.round(P(function () { return c.HP(); }, 0)) + "/" + Math.round(P(function () { return c.HPMax(); }, 0)) + " HP, " +
                 Math.round(P(function () { return c.energy(); }, 0)) + " energy. " +
                 (fol(id).mode === "orders" ? "Orders" : "Own Thing") + ": " + orderText(id) + ".");
-            if (i < 2 && alive(c)) window.addButton(i, ROSTER[id].name, memberCombatMenu, c, ROSTER[id].name, "Tell " + ROSTER[id].name + " what to do this round.");
+            if (i < 2 && alive(c)) window.addButton(i, ROSTER[id].name, function () { return (memberCombatMenu)(c); }, ROSTER[id].name, "Tell " + ROSTER[id].name + " what to do this round.");
             else if (i < 2) window.addDisabledButton(i, ROSTER[id].name, ROSTER[id].name, ROSTER[id].name + " is down.");
         });
         combatSay(lines.join("\n"));
@@ -1369,13 +1734,13 @@
             var ids = party.filter(alive).map(function (c) { return c.__tnParty; });
             var foes = P(function () { return CM().getHostileActors(); }, []) || [];
             combatSay(talkText(ids, foes) || "Nobody has anything to say.");
-        }, null, "Party Talk", "Hear what your crew thinks of this fight. This doesn't use up your turn.");
+        }, "Party Talk", "Hear what your crew thinks of this fight. This doesn't use up your turn.");
         window.addButton(14, "Back", backToFight);
     }
     function pickTarget(list, label, done, back) {
         window.clearMenu();
         list.slice(0, 13).forEach(function (t, i) {
-            window.addButton(i, cap(isPC(t) ? "You" : nameOf(t)), function () { done(t); }, null, label, "Choose " + (isPC(t) ? "yourself" : nameOf(t)) + ".");
+            window.addButton(i, cap(isPC(t) ? "You" : nameOf(t)), function () { done(t); }, label, "Choose " + (isPC(t) ? "yourself" : nameOf(t)) + ".");
         });
         window.addButton(14, "Back", back);
     }
@@ -1389,7 +1754,7 @@
         var party = partyInFight();
         window.clearMenu();
         party.forEach(function (c, i) {
-            if (i < 2 && alive(c)) window.addButton(i, ROSTER[c.__tnParty].name, memberCombatMenu, c, ROSTER[c.__tnParty].name, "Change " + ROSTER[c.__tnParty].name + "’s order.");
+            if (i < 2 && alive(c)) window.addButton(i, ROSTER[c.__tnParty].name, function () { return (memberCombatMenu)(c); }, ROSTER[c.__tnParty].name, "Change " + ROSTER[c.__tnParty].name + "’s order.");
         });
         window.addButton(14, "Back", backToFight);
     }
@@ -1401,11 +1766,13 @@
         var withFoe = function (o) { if (foes.length <= 1) give(c, Object.assign(o, { target: foes[0] })); else pickTarget(foes, "Target", function (t) { give(c, Object.assign(o, { target: t })); }, back); };
         window.clearMenu();
         combatSay(memberSummary(id) + "\nRight now: " + orderText(id) + ".");
-        window.addButton(0, "Attack", function () { withFoe({ kind: "melee" }); }, null, "Attack", "A plain attack with " + poss(c) + " melee weapon.");
-        if (hasRanged(c)) window.addButton(1, "Shoot", function () { withFoe({ kind: "ranged" }); }, null, "Shoot", "A plain shot with " + poss(c) + " ranged weapon.");
+        window.addButton(0, "Attack", function () { withFoe({ kind: "melee" }); }, "Attack", "A plain attack with " + poss(c) + " melee weapon.");
+        if (hasRanged(c)) window.addButton(1, "Shoot", function () { withFoe({ kind: "ranged" }); }, "Shoot", "A plain shot with " + poss(c) + " ranged weapon.");
         else window.addDisabledButton(1, "Shoot", "Shoot", ROSTER[id].name + " has no ranged weapon.");
-        window.addButton(2, "Guard", function () { give(c, { kind: "guard" }); }, null, "Guard", ROSTER[id].name + " holds back and watches your back this round.");
-        var slot = 3;
+        window.addButton(2, "Guard", function () { give(c, { kind: "guard" }); }, "Guard", ROSTER[id].name + " holds back and watches your back this round.");
+        if (canTease(c)) window.addButton(3, "Tease", function () { withFoe({ kind: "tease" }); }, "Tease", ROSTER[id].name + " puts on a show to turn a foe on, for lust damage. Like your own Tease, it works best with more libido and sexier gear, and a foe with strong willpower may shrug it off.");
+        else window.addDisabledButton(3, "Tease", "Tease", teaseBlock(c));
+        var slot = 4;
         healKit(id, P(function () { return c.level; }, 1)).forEach(function (h) {
             if (slot > 12) return;
             if (!canHeal(c, h.key)) { window.addDisabledButton(slot++, h.name, h.name, h.desc + "\n\nNot ready (" + h.energy + " energy" + ((h.key === "revive" || h.key === "remedy") ? ", once a fight" : "") + ")."); return; }
@@ -1421,25 +1788,33 @@
                     if (ok.length === 1) give(c, { kind: "heal", key: h.key, target: ok[0] });
                     else pickTarget(ok, h.name, function (t) { give(c, { kind: "heal", key: h.key, target: t }); }, back);
                 } else give(c, { kind: "heal", key: h.key });
-            }, null, h.name, h.desc + "\n\nCosts " + h.energy + " energy.");
+            }, h.name, h.desc + "\n\nCosts " + h.energy + " energy.");
+        });
+        huntKit(id, P(function () { return c.level; }, 1)).forEach(function (h) {
+            if (slot > 12 || h.passive) return;
+            if (!canHunt(c, h.key)) { window.addDisabledButton(slot++, h.name, h.name, h.desc + "\n\n" + (hasBow(c) ? "Not ready (" + h.energy + " energy)." : "Needs a bow in her Ranged slot.")); return; }
+            window.addButton(slot++, h.name, function () {
+                if (h.key === "hide" || h.key === "volley") give(c, { kind: "hunt", key: h.key });
+                else withFoe({ kind: "hunt", key: h.key });
+            }, h.name, h.desc + "\n\nCosts " + h.energy + " energy.");
         });
         specialsFor(c).forEach(function (at) {
             if (slot > 12) return;
             window.addButton(slot++, at.ButtonName, function () {
                 if (at.RequiresTarget) withFoe({ kind: "special", name: at.ButtonName });
                 else give(c, { kind: "special", name: at.ButtonName });
-            }, null, at.TooltipTitle || at.ButtonName, (at.TooltipBody || "") + "\n\nCosts " + at.EnergyCost + " energy.");
+            }, at.TooltipTitle || at.ButtonName, (at.TooltipBody || "") + "\n\nCosts " + at.EnergyCost + " energy.");
         });
         window.addButton(13, r.mode === "orders" ? "Own Thing" : "Orders", function () {
             r.mode = r.mode === "orders" ? "own" : "orders"; save();
             combatSay(ROSTER[id].name + (r.mode === "orders" ? " will wait for your orders from now on." : " will do their own thing from now on."));
             memberCombatMenu(c);
-        }, null, r.mode === "orders" ? "Own Thing" : "Orders", r.mode === "orders" ? "Let " + ROSTER[id].name + " fight on their own, like a normal ally." : "Have " + ROSTER[id].name + " wait for your orders each round. With no order, they attack your target.");
+        }, r.mode === "orders" ? "Own Thing" : "Orders", r.mode === "orders" ? "Let " + ROSTER[id].name + " fight on their own, like a normal ally." : "Have " + ROSTER[id].name + " wait for your orders each round. With no order, they attack your target.");
         window.addButton(14, "Back", partyCombatMenu);
     }
 
     // ---------------------------------------------------------------------------
-    // Party menu outside fights (button on the room menu)
+    // Party menu outside fights (Party button on Codex > Log > Companions)
     // ---------------------------------------------------------------------------
     function sceneStart(title) {
         window.clearOutput();
@@ -1448,7 +1823,15 @@
     }
     function say(t) { window.output(t); }
     function inParty(id) { return data().slots.indexOf(id) >= 0; }
+    var OFF_SHIP = "You can only bring crew along from your ship.";
+    function dropMissing() {
+        // Anyone in a slot who can't come along any more is left behind, and only rejoins from the ship.
+        var d = data(), changed = false;
+        [0, 1].forEach(function (i) { var id = d.slots[i]; if (id && (!ROSTER[id] || !available(id))) { d.slots[i] = null; changed = true; } });
+        if (changed) save();
+    }
     function partyScene() {
+        dropMissing();
         var d = data();
         sceneStart("Party");
         var txt = "Two of your crew can come along on your adventures. They fight beside you, level up from what you beat together, and you pick their perks.";
@@ -1464,17 +1847,22 @@
         if (ids.length) window.addButton(0, "Interact", function () {
             sceneStart("Party");
             say(talkText(ids) || "Nobody has anything to say about this place.");
-            window.addButton(0, "Again", function () { partyScene(); }, null, "Again", "Back to the party.");
+            window.addButton(0, "Again", function () { partyScene(); }, "Again", "Back to the party.");
             window.addButton(14, "Back", partyScene);
-        }, null, "Interact", "Hear what your party thinks of where you are.");
+        }, "Interact", "Hear what your party thinks of where you are.");
         else window.addDisabledButton(0, "Interact", "Interact", "Nobody is in your party.");
+        if (!onShip() && !partyIds().length) txt += "\n\n" + OFF_SHIP;
         [0, 1].forEach(function (i) {
             var id = d.slots[i];
-            var label = id && ROSTER[id] && available(id) ? ROSTER[id].name : "Slot " + (i + 1);
-            window.addButton(1 + i, label, slotScene, i, label, id ? "Gear, perks and orders for " + label + ", or swap them out." : "Choose who fills this slot.");
+            var here = id && ROSTER[id] && available(id);
+            var label = here ? ROSTER[id].name : "Slot " + (i + 1);
+            if (!here && !onShip()) window.addDisabledButton(1 + i, label, label, OFF_SHIP);
+            else window.addButton(1 + i, label, function () { slotScene(i); }, label, here ? "Gear, perks, behavior, or switch " + label + " out." : "Choose who fills this slot.");
         });
-        window.addButton(14, "Back", function () { window.mainGameMenu(); });
+        window.addButton(14, "Back", function () { if (partyBack) partyBack(); else window.mainGameMenu(); });
     }
+    // Where the party screen's Back goes: the Codex Companions page when it was opened from there.
+    var partyBack = null;
     function slotScene(i) {
         var d = data(), id = d.slots[i];
         if (!id || !ROSTER[id] || !available(id)) { chooseScene(i); return; }
@@ -1485,28 +1873,60 @@
         txt += "\n\n<b>Gear:</b> " + gs.join(", ") + ".";
         var kit = healKit(id, level(id));
         if (kit.length) txt += "\n\n<b>Healer moves:</b> " + kit.map(function (h) { return h.name; }).join(", ") + ".";
+        var hk = huntKit(id, level(id));
+        if (hk.length) {
+            txt += "\n\n<b>Huntress track:</b> " + hk.map(function (h) { return h.name; }).join(", ") + ".";
+            var next = HUNT.filter(function (h) { return h.lvl > level(id); })[0];
+            if (next) txt += " Next at level " + next.lvl + ": " + next.name + ".";
+            txt += " Her moves need a bow; she brings a primitive bow if you don’t give her one.";
+        }
         var picked = r.perks.slice();
         txt += "\n\n<b>Perks you picked:</b> " + (picked.length ? picked.join(", ") : "none yet") + ".";
         say(txt);
-        window.addButton(0, "Gear", gearScene, id, "Gear", "Give " + ROSTER[id].name + " weapons and gear from your inventory, or take them back.");
+        window.addButton(0, "Gear", function () { return (gearScene)(id); }, "Gear", "Give " + ROSTER[id].name + " weapons and gear from your inventory, or take them back.");
         var open = openLevel(id);
-        if (open) window.addButton(1, "Perks", perkScene, id, "Perks", "Pick " + ROSTER[id].name + "’s perk for level " + open + ".");
-        else window.addButton(1, "Perks", perkScene, id, "Perks", "See " + ROSTER[id].name + "’s perks, or change the ones you picked.");
-        window.addButton(2, r.mode === "orders" ? "Own Thing" : "Orders", function () {
-            r.mode = r.mode === "orders" ? "own" : "orders"; save(); slotScene(i);
-        }, null, r.mode === "orders" ? "Own Thing" : "Orders", r.mode === "orders" ? "Let " + ROSTER[id].name + " fight on their own, like a normal ally." : "Have " + ROSTER[id].name + " wait for your orders each round (Party button in fights).");
-        window.addButton(3, "Swap", chooseScene, i, "Swap", "Bring someone else instead.");
-        window.addButton(4, "Leave Aboard", function () { d.slots[i] = null; save(); partyScene(); }, null, "Leave Aboard", ROSTER[id].name + " stays on the ship. They keep their gear and levels.");
+        if (open) window.addButton(1, "Perks", function () { return (perkScene)(id); }, "Perks", "Pick " + ROSTER[id].name + "’s perk for level " + open + ".");
+        else window.addButton(1, "Perks", function () { return (perkScene)(id); }, "Perks", "See " + ROSTER[id].name + "’s perks, or change the ones you picked.");
+        window.addButton(2, "Behavior", function () { behaviorScene(i); }, "Behavior", ROSTER[id].name + " now: " + (r.mode === "orders" ? "waits for your orders" : "does their own thing") + ".");
+        window.addButton(3, "Switch Out", function () { switchScene(i); }, "Switch Out", onShip() ? "Bring someone else instead, or leave " + ROSTER[id].name + " aboard." : "Leave " + ROSTER[id].name + " behind. Only crew on your ship can join.");
         window.addButton(14, "Back", partyScene);
+    }
+    function behaviorScene(i) {
+        var d = data(), id = d.slots[i];
+        if (!id || !ROSTER[id]) { partyScene(); return; }
+        var r = fol(id), nm = ROSTER[id].name;
+        sceneStart(nm);
+        say("How should " + nm + " act in fights?\n\n<b>Orders:</b> " + nm + " waits for what you tell them each round (Party button in fights). With no order, they attack your target.\n<b>Own Thing:</b> " + nm + " fights on their own, like a normal ally.\n\nRight now: <b>" + (r.mode === "orders" ? "Orders" : "Own Thing") + "</b>.");
+        [["orders", "Orders", "Have " + nm + " wait for your orders each round."], ["own", "Own Thing", "Let " + nm + " fight on their own."]].forEach(function (m, n) {
+            if (r.mode === m[0] || (m[0] === "own" && r.mode !== "orders")) window.addDisabledButton(n, m[1], m[1], nm + " already does this.");
+            else window.addButton(n, m[1], function () { r.mode = m[0]; save(); slotScene(i); }, m[1], m[2]);
+        });
+        window.addButton(14, "Back", function () { slotScene(i); });
+    }
+    function switchScene(i) {
+        var d = data(), id = d.slots[i];
+        if (!id || !ROSTER[id]) { partyScene(); return; }
+        var nm = ROSTER[id].name, n = 0;
+        sceneStart("Party");
+        var list = onShip() ? eligible().filter(function (x) { return x !== id && x !== d.slots[1 - i]; }) : [];
+        var txt = onShip() ? (list.length ? "Who should take " + nm + "’s place?\n\n" + list.map(function (x) { return ROSTER[x].name + ": level " + level(x) + " " + careersText(x) + "."; }).join("\n") : "Nobody else from your crew can come along right now.") : OFF_SHIP + " If you leave " + nm + " behind, they head back to the ship until you bring them again.";
+        say(txt);
+        list.slice(0, 12).forEach(function (x) {
+            window.addButton(n++, ROSTER[x].name, function () { d.slots[i] = x; fol(x); save(); slotScene(i); }, ROSTER[x].name, "Level " + level(x) + " " + careersText(x) + ".");
+        });
+        var leave = onShip() ? "Leave Aboard" : "Leave Behind";
+        window.addButton(13, leave, function () { d.slots[i] = null; save(); partyScene(); }, leave, nm + (onShip() ? " stays on the ship." : " goes back to the ship.") + " They keep their gear and levels.");
+        window.addButton(14, "Back", function () { slotScene(i); });
     }
     function chooseScene(i) {
         var d = data(), other = d.slots[1 - i];
         sceneStart("Party");
+        if (!onShip()) { say(OFF_SHIP); window.addButton(14, "Back", partyScene); return; }
         var list = eligible().filter(function (id) { return id !== other; });
         if (!list.length) { say("Nobody else from your crew can come along right now."); window.addButton(14, "Back", partyScene); return; }
         say("Who should take slot " + (i + 1) + "?\n\n" + list.map(function (id) { return ROSTER[id].name + ": level " + level(id) + " " + careersText(id) + "."; }).join("\n") + (onCrew("KASE") && kaseHurt("KASE") ? "\n\nKase can’t come along until his broken arm heals." : ""));
         list.slice(0, 13).forEach(function (id, n) {
-            window.addButton(n, ROSTER[id].name, function () { d.slots[i] = id; fol(id); save(); slotScene(i); }, null, ROSTER[id].name, "Level " + level(id) + " " + careersText(id) + ".");
+            window.addButton(n, ROSTER[id].name, function () { d.slots[i] = id; fol(id); save(); slotScene(i); }, ROSTER[id].name, "Level " + level(id) + " " + careersText(id) + ".");
         });
         window.addButton(14, "Back", partyScene);
     }
@@ -1517,27 +1937,35 @@
             say(r.perks.length
                 ? ROSTER[id].name + "’s perks: " + r.perks.join(", ") + ".\n\nNo new perk to pick right now. You can clear these and pick them all again."
                 : "No perk to pick right now. " + ROSTER[id].name + " gets one when they level up.");
-            if (r.perks.length) window.addButton(13, "Change Perks", respecScene, id, "Change Perks", "Clear " + ROSTER[id].name + "’s perk picks and choose them again, level by level.");
+            if (r.perks.length) window.addButton(13, "Change Perks", function () { return (respecScene)(id); }, "Change Perks", "Clear " + ROSTER[id].name + "’s perk picks and choose them again, level by level.");
             window.addButton(14, "Back", function () { slotScene(data().slots.indexOf(id)); });
             return;
         }
         var opts = choicesAt(id, lv).filter(function (x) { return r.perks.indexOf(x.perkName) < 0; });
-        say("Pick a level " + lv + " perk for " + ROSTER[id].name + " (" + careersText(id) + "):\n\n" +
+        var left = picksPerLevel() - choicesAt(id, lv).filter(function (x) { return r.perks.indexOf(x.perkName) >= 0; }).length;
+        var ask = left > 1 ? "Pick " + left + " level " + lv + " perks for " + ROSTER[id].name + " (Unlocked Perks: both abilities)"
+            : picksPerLevel() > 1 ? "Pick " + ROSTER[id].name + "’s second level " + lv + " perk"
+            : "Pick a level " + lv + " perk for " + ROSTER[id].name;
+        say(ask + " (" + careersText(id) + "):\n\n" +
             opts.map(function (x) { return "<b>" + x.perkName + ":</b> " + P(function () { return x.perkDescription; }, ""); }).join("\n\n"));
         opts.slice(0, 13).forEach(function (x, n) {
             window.addButton(n, x.perkName, function () {
                 r.perks.push(x.perkName); save();
                 if (openLevel(id)) perkScene(id); else slotScene(data().slots.indexOf(id));
-            }, null, x.perkName, P(function () { return x.perkDescription; }, ""));
+            }, x.perkName, P(function () { return x.perkDescription; }, ""));
         });
-        if (r.perks.length) window.addButton(13, "Change Perks", respecScene, id, "Change Perks", "Clear " + ROSTER[id].name + "’s perk picks and choose them again, level by level.");
+        if (left > 1 && opts.length === left && opts.length <= 12) window.addButton(12, "Take Both", function () {
+            opts.forEach(function (x) { if (r.perks.indexOf(x.perkName) < 0) r.perks.push(x.perkName); }); save();
+            if (openLevel(id)) perkScene(id); else slotScene(data().slots.indexOf(id));
+        }, "Take Both", "Give " + ROSTER[id].name + " " + opts.map(function (x) { return x.perkName; }).join(" and ") + ".");
+        if (r.perks.length) window.addButton(13, "Change Perks", function () { return (respecScene)(id); }, "Change Perks", "Clear " + ROSTER[id].name + "’s perk picks and choose them again, level by level.");
         window.addButton(14, "Back", function () { slotScene(data().slots.indexOf(id)); });
     }
     function respecScene(id) {
         sceneStart(ROSTER[id].name);
         say("Clear all of " + ROSTER[id].name + "’s perk picks (" + fol(id).perks.join(", ") + ") and pick them again from level 2 up?");
-        window.addButton(0, "Clear Them", function () { respec(id); perkScene(id); }, null, "Clear Them", "You pick every level again right away.");
-        window.addButton(14, "Back", perkScene, id);
+        window.addButton(0, "Clear Them", function () { respec(id); perkScene(id); }, "Clear Them", "You pick every level again right away.");
+        window.addButton(14, "Back", function () { perkScene(id); });
     }
     function respec(id) {
         var r = fol(id), lv = level(id);
@@ -1588,15 +2016,76 @@
         save();
         return true;
     }
+    // ---------------------------------------------------------------------------
+    // Gear card: the crewmate's picture in the middle with their gear boxes on each side,
+    // like the player's own equipment card. Tapping a box opens that slot.
+    // ---------------------------------------------------------------------------
+    var bustLookup = null;
+    function findBustLookup() {
+        if (bustLookup) return bustLookup;
+        var chunks = window.webpackChunktits_html || (typeof self !== "undefined" ? self.webpackChunktits_html : null);
+        if (!chunks || typeof chunks.push !== "function") return null;
+        var req = null;
+        try { chunks.push([["tn-crew-party-bust-" + Date.now()], {}, function (r) { req = r; }]); } catch (err) { return null; }
+        if (typeof req !== "function") return null;
+        function ok(m) { return m && typeof m.rs === "function" && typeof m._G === "function" && typeof m.gM === "function"; }
+        try { var m0 = req(94083); if (ok(m0)) bustLookup = m0.rs; } catch (err1) {}
+        if (!bustLookup) {
+            var cache = req.c || {};
+            Object.keys(cache).some(function (k) { var ex = cache[k] && cache[k].exports; if (ok(ex)) { bustLookup = ex.rs; return true; } return false; });
+        }
+        return bustLookup;
+    }
+    function crewBust(id) {
+        if (id === "STEPH") return stephBust();
+        if (id === "OVERQUEEN") return P(function () { return (real(id) && real(id).bustDisplay) || "OVERQUEEN"; }, "OVERQUEEN");
+        return P(function () { return real(id).bustDisplay; }, "") || "";
+    }
+    function bustSrc(bust) {
+        if (!bust) return "";
+        return P(function () {
+            if (window.game && window.game.gameOptions && window.game.gameOptions.bustArtwork === false) return "";
+            var k = bust.toLowerCase();
+            if (window.flags.artistOverrides && window.flags.artistOverrides[k] === "custom" && window.flags.pathOverrides && window.flags.pathOverrides[k]) return window.flags.pathOverrides[k].x1 || "";
+            var look = findBustLookup();
+            var o = look ? look(bust) : null;
+            return o && o.paths && o.paths.x1 ? "./" + o.paths.x1 : "";
+        }, "") || "";
+    }
+    var gearCardId = null;
+    function gearCard(id, activeKey) {
+        var r = fol(id), slots = gearSlots(id), half = Math.ceil(slots.length / 2);
+        gearCardId = id;
+        function box(g) {
+            var obj = r.gear[g.key], it = obj ? itemFrom(obj) : null;
+            var icon = it ? P(function () { return window.svgIcon(it.iconDisplay); }, "") : "";
+            var nm = it ? P(function () { return it.shortName; }, "Item") : "Empty";
+            return '<div class="tncg-slot' + (it ? " tncg-full" : "") + (g.key === activeKey ? " tncg-on" : "") + '" data-tncg="' + g.key + '" title="' + esc(g.label + ": " + itemName(obj)) + '">' +
+                '<div class="tncg-box">' + (icon || '<span class="tncg-none">+</span>') + '</div><div class="tncg-lab">' + esc(g.label) + '</div><div class="tncg-item">' + esc(nm) + '</div></div>';
+        }
+        var src = bustSrc(crewBust(id));
+        var mid = src ? '<img class="tncg-img" src="' + esc(src) + '" alt="' + esc(ROSTER[id].name) + '">' : '<div class="tncg-logo">' + logoFor(id) + '</div>';
+        return '<div class="tncg">' +
+            '<div class="tncg-col">' + slots.slice(0, half).map(box).join("") + '</div>' +
+            '<div class="tncg-mid">' + mid + '</div>' +
+            '<div class="tncg-col">' + slots.slice(half).map(box).join("") + '</div>' +
+            '<div class="tncg-foot">' + esc(ROSTER[id].name) + '’s Equipment</div></div>';
+    }
+    function onGearCardClick(ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest("[data-tncg]") : null;
+        if (!b || !gearCardId || !ROSTER[gearCardId]) return;
+        var key = b.getAttribute("data-tncg");
+        var slot = gearSlots(gearCardId).filter(function (g) { return g.key === key; })[0];
+        if (slot) { ev.preventDefault(); ev.stopPropagation(); gearSlotScene({ id: gearCardId, slot: slot }); }
+    }
     function gearScene(id, msg) {
         var r = fol(id);
         sceneStart(ROSTER[id].name);
-        var txt = (msg ? msg + "\n\n" : "") + "<b>" + ROSTER[id].name + "’s gear</b> (what you hand over replaces theirs in fights; an empty slot means they use their own kit):";
-        gearSlots(id).forEach(function (g) { txt += "\n" + g.label + ": " + itemName(r.gear[g.key]); });
+        var txt = gearCard(id) + (msg ? msg + "\n\n" : "") + "<b>" + ROSTER[id].name + "’s gear</b> (what you hand over replaces theirs in fights; an empty slot means they use their own kit). Tap a box or a button to change it.";
         if (id === "DANE") txt += "\n\nDane’s Second Sword slot takes an electrified blade, so he can fight with two shock swords again.";
         say(txt);
         gearSlots(id).forEach(function (g, n) {
-            window.addButton(n, g.label, gearSlotScene, { id: id, slot: g }, g.label, "Change " + ROSTER[id].name + "’s " + g.label.toLowerCase() + ".");
+            window.addButton(n, g.label, function () { return (gearSlotScene)({ id: id, slot: g }); }, g.label, "Change " + ROSTER[id].name + "’s " + g.label.toLowerCase() + ".");
         });
         window.addButton(14, "Back", function () { slotScene(data().slots.indexOf(id)); });
     }
@@ -1604,14 +2093,14 @@
         var id = a.id, slot = a.slot, r = fol(id);
         sceneStart(ROSTER[id].name);
         var items = P(function () { return window.pc.inventory.storage.filter(function (it) { return fitsSlot(it, slot); }); }, []) || [];
-        say(slot.label + ": " + itemName(r.gear[slot.key]) + "\n\n" + (items.length ? "What should " + ROSTER[id].name + " use?" : "You aren’t carrying anything that fits this slot" + (slot.key === "offhand" ? " (it needs an electrified melee weapon)" : "") + "."));
+        say(gearCard(id, slot.key) + slot.label + ": " + itemName(r.gear[slot.key]) + "\n\n" + (items.length ? "What should " + ROSTER[id].name + " use?" : "You aren’t carrying anything that fits this slot" + (slot.key === "offhand" ? " (it needs an electrified melee weapon)" : "") + "."));
         items.slice(0, 12).forEach(function (it, n) {
-            window.addButton(n, P(function () { return it.shortName; }, "Item"), function () { gearScene(id, giveItem(id, slot, it)); }, null, P(function () { return it.longName; }, "Item"), P(function () { return it.tooltip || it.description; }, ""));
+            window.addButton(n, P(function () { return it.shortName; }, "Item"), function () { gearScene(id, giveItem(id, slot, it)); }, P(function () { return it.longName; }, "Item"), P(function () { return it.tooltip || it.description; }, ""));
         });
         if (r.gear[slot.key]) window.addButton(12, "Take Back", function () {
             var ok = takeBack(id, slot);
             gearScene(id, ok ? "You take it back." : "No room in your inventory for it.");
-        }, null, "Take Back", "Put it back in your inventory.");
+        }, "Take Back", "Put it back in your inventory.");
         window.addButton(14, "Back", function () { gearScene(id); });
     }
     function sendEveryoneHome() {
@@ -1628,48 +2117,353 @@
     // Party row in the inventory's Current Equipment panel (under Accessory / Clothing)
     // ---------------------------------------------------------------------------
     var activePanel = null;
-    window.tnPartyRow = function (React, panel) {
+    // One half-size party box (Nest's ask: half-size, on the inside of the accessory slots).
+    function partyBox(React, panel, i) {
+        var d = data();
+        var id = d.slots[i];
+        if (id && (!ROSTER[id] || !available(id))) id = null;
+        return React.createElement("div", {
+                key: "tnParty" + i,
+                onClick: function () { slotClick(panel, i, id); },
+                className: "equipmentSlot selectable tnPartySlot" + (id ? " tnPartyFull" : "") + (id && isPartySel(i, id) ? " active" : ""),
+                title: id ? "Party " + (i + 1) + ": " + ROSTER[id].name + ", level " + level(id) + " " + careersText(id) : "Party " + (i + 1) + ": empty (choose a crewmate)"
+            },
+            React.createElement("div", { className: "box" },
+                React.createElement("div", { className: "content" },
+                    React.createElement("span", { className: "svgContainer tnPartyLogo", dangerouslySetInnerHTML: { __html: logoFor(id) } }))),
+            React.createElement("span", { className: "focusBorder", tabIndex: "-1" }));
+    }
+    // Layout (Nest's asks):
+    //  - Clothing Slot and Second Accessory both showing: one half-size box beside each accessory.
+    //  - Only the Clothing row: both boxes on the far side of that row, party 1 full size in the
+    //    corner and party 2 at three-quarter size beside it ("cornerR").
+    //  - Only the Accessory 2 row: the same, mirrored on the far side of that row ("cornerL").
+    //  - Neither: two three-quarter boxes side by side just inside Accessory ("wide").
+    function partyPair(React, panel, which, key, size) {
+        return React.createElement("div", { key: key, className: "tnPartyPair tnParty_" + size },
+            which.map(function (i) { return partyBox(React, panel, i); }));
+    }
+    function forPlayer(panel) { return !!(modOn() && panel && window.pc && panel.character === window.pc); }
+    // Second Accessory draws "Accessory 2" in its own row, and Clothing Slot can take that box into
+    // the Clothing row. The Clothing row is drawn before the Tent / Accessory row, so it leaves a
+    // note for tnPartyBoxes below.
+    var clothNote = null;   // { shown: Clothing row drawn, acc2: it holds Accessory 2 }
+    var inCloth = false;    // true while Clothing Slot is drawing its row
+    function hasFragment(React) { return !!(React && React.Fragment); }
+    function wrapAcc2() {
+        var f = window.tnAcc2Row;
+        if (typeof f !== "function" || f.__tnParty || f.__tnCloth) return;
+        var w = function (React, panel) {
+            var el = f(React, panel);
+            if (!el || !forPlayer(panel) || !hasFragment(React)) return el;
+            try {
+                var kid = el.props.children;
+                // Inside the Clothing row: half-size party box 2 beside Accessory 2. One Fragment
+                // child, so Clothing Slot lifts it into its row whole.
+                if (inCloth)
+                    return React.cloneElement(el, null, React.createElement(React.Fragment, null,
+                        partyPair(React, panel, [1], "tnPartyAcc2", "half"), kid));
+                // Its own row: both boxes on the far (left) side, party 1 in the corner.
+                return React.cloneElement(el, null, React.createElement(React.Fragment, null,
+                    partyPair(React, panel, [0, 1], "tnPartyAcc2", "cornerL"), kid));
+            } catch (err) { dbg("acc2: " + err); return el; }
+        };
+        w.__tnParty = true;
+        window.tnAcc2Row = w;
+    }
+    function wrapCloth() {
+        var f = window.tnClothRow;
+        if (typeof f !== "function" || f.__tnParty) return;
+        var w = function (React, panel) {
+            var el;
+            inCloth = true;
+            try { el = f(React, panel); } finally { inCloth = false; }
+            if (!forPlayer(panel)) return el;
+            clothNote = { shown: !!el, acc2: false };
+            if (!el) return el;
+            try {
+                var kids = React.Children.toArray(el.props.children);
+                if (kids.length < 2) {
+                    // Clothing box alone: both boxes on the far (right) side, party 1 in the corner.
+                    kids.push(partyPair(React, panel, [1, 0], "tnPartyCloth", "cornerR"));
+                    return React.cloneElement(el, null, kids);
+                }
+                clothNote.acc2 = true;
+                var last = kids[kids.length - 1];
+                if (last && last.type === React.Fragment) return el;   // already has party box 2
+                kids.splice(kids.length - 1, 0, partyPair(React, panel, [1], "tnPartyCloth", "half"));
+                return React.cloneElement(el, null, kids);
+            } catch (err) { dbg("cloth: " + err); return el; }
+        };
+        w.__tnParty = true;
+        window.tnClothRow = w;
+    }
+    function hookRows() { wrapAcc2(); wrapCloth(); }
+    // Called from the game's Tent / Accessory row, just before the Accessory box.
+    window.tnPartyBoxes = function (React, panel) {
         try {
-            var pc = window.pc;
-            if (!modOn() || !panel || !pc || panel.character !== pc) return null;
+            if (!forPlayer(panel)) return null;
             activePanel = panel;
-            var d = data();
-            var boxes = [0, 1].map(function (i) {
-                var id = d.slots[i];
-                if (id && (!ROSTER[id] || !available(id))) id = null;
-                return React.createElement("div", {
-                        key: "tnParty" + i,
-                        onClick: function () { openPicker(i); },
-                        className: "equipmentSlot selectable tnPartySlot" + (id ? " tnPartyFull" : ""),
-                        title: id ? "Party " + (i + 1) + ": " + ROSTER[id].name + ", level " + level(id) + " " + careersText(id) : "Party " + (i + 1) + ": empty (choose a crewmate)"
-                    },
-                    React.createElement("div", { className: "box" },
-                        React.createElement("div", { className: "content" },
-                            React.createElement("span", { className: "svgContainer tnPartyLogo", dangerouslySetInnerHTML: { __html: logoFor(id) } }))),
-                    React.createElement("span", { className: "focusBorder", tabIndex: "-1" }));
-            });
-            return React.createElement("div", { className: "equipmentRow tnPartyRow" }, boxes);
+            hookRows();
+            var note = clothNote; clothNote = null;
+            if (note && note.acc2) return partyPair(React, panel, [0], "tnPartyAcc1", "half");
+            if (note && note.shown) return null;             // both boxes are in the Clothing row
+            var f = window.tnAcc2Row;
+            // The Accessory 2 row is drawn after this one and holds both boxes.
+            if (f && f.__tnParty && hasFragment(React) && P(function () { return window.pc.inventory.accessory2; }, null)) return null;
+            return partyPair(React, panel, [0, 1], "tnPartyAcc1", "wide");
         } catch (err) {
-            dbg("row: " + err);
+            dbg("boxes: " + err);
             return null;
         }
     };
+    // The old full-size row is gone; kept so an older .mod with the new .js draws nothing twice.
+    window.tnPartyRow = function () { return null; };
+    // A filled party box acts like an equipment slot: the first tap selects it, so the
+    // inventory's own Interact button (bottom row) works for that crewmate (Nest's ask).
+    // Tapping the selected box again opens the picker to swap or empty the slot.
+    function partySel() { return P(function () { var it = window.ui.state.selectedItem; return it && it.tnPartySlot !== undefined ? it : null; }, null); }
+    function isPartySel(i, id) { var it = partySel(); return !!it && it.tnPartySlot === i && it.tnPartyId === id; }
+    function clearPartySel() {
+        P(function () { if (partySel() && activePanel && activePanel.props.onEquipmentSelected) activePanel.props.onEquipmentSelected(null); });
+    }
+    function slotClick(panel, i, id) {
+        var cb = P(function () { return panel.props.onEquipmentSelected; }, null);
+        if (!id || !cb || isPartySel(i, id)) { openPicker(i); return; }
+        var it = partyItem(i, id);
+        if (!it) { openPicker(i); return; }
+        P(function () { window.selectCategory("All"); });
+        cb(it);
+        refreshPanel();
+        setTimeout(syncLook, 0);
+    }
+    function partyItem(i, id) {
+        var it = null;
+        try {
+            var p = Object.getPrototypeOf(window.pc.inventory.accessory);
+            while (p && !(p.constructor && p.constructor.getClassName && p.constructor.getClassName() === "ItemSlotClass")) p = Object.getPrototypeOf(p);
+            if (p) it = new p.constructor();
+        } catch (e) { it = null; }
+        if (!it) return null;
+        var name = ROSTER[id].name;
+        function def(k, v) { try { Object.defineProperty(it, k, { value: v, writable: true, configurable: true }); } catch (e) { } }
+        def("tnPartySlot", i);
+        def("tnPartyId", id);
+        def("neverSerialize", true);
+        def("emptySlot", true);
+        def("shortName", name);
+        def("longName", name);
+        def("description", name);
+        // The marker span lets the item card hide the stat rows (level, rarity, price), which mean nothing for a crewmate.
+        def("tooltip", '<span class="tnPartyTip"></span>' + name + ", level " + level(id) + " " + careersText(id) + ". Look to see their Appearance, Interact to hear their thoughts; tap the box again to swap or empty the slot.");
+        def("stackSize", 1);
+        def("quantity", 1);
+        def("is", function (o) { return o === it; });
+        def("_isInteractable", true);
+        def("interactAvailable", function () {
+            if (P(function () { return window.inCombat(); }, false)) return { enabled: false, title: "Interact", tooltip: name + " is busy fighting." };
+            return { enabled: true, title: "Interact", tooltip: "Hear what " + name + " thinks of where you are." };
+        });
+        def("interactFunction", function () {
+            P(function () { window.popUIStateToMainText(); });
+            partyTalk(id);
+        });
+        return it;
+    }
+    function partyTalk(id) {
+        sceneStart(ROSTER[id].name);
+        say(P(function () { return talkText([id]); }, "") || ROSTER[id].name + " has nothing to say about this place.");
+        window.addButton(0, "Again", function () { partyTalk(id); }, "Again", "Hear more from " + ROSTER[id].name + ".");
+        window.addButton(13, "Inventory", function () { window.showInventory({ force: true }); }, "Inventory", "Back to your inventory.");
+        window.addButton(14, "Back", function () { window.mainGameMenu(); });
+    }
     function refreshPanel() { P(function () { if (activePanel) activePanel.forceUpdate(); }); }
+    // ---------------------------------------------------------------------------
+    // Inspect on a party box shows that crewmate's own Appearance (Nest's ask).
+    // The game keeps most crew Appearance scenes inside their crew menus, so we build
+    // the menu with drawing, time and flag writes switched off, take the function its
+    // Appearance button would run, then run that for real. Mods that rewrite a crewmate's
+    // Appearance text (Anno's Dick, Azra No Cock, Syri's Pussy) still apply.
+    // ---------------------------------------------------------------------------
+    var LOOK_SRC = {
+        ANNO: { menu: "annoFollowerMenu" },
+        DANE: { direct: function () { return window.tnDane && window.tnDane.appearance; } },
+        TIKA: { menu: "tikaCrewMenu" },
+        ZEROPLUS: { direct: function () { return window.zeroPAppearance; } },
+        SYRI: { menu: "SyriCrewMenu" },
+        SHEKKA: { menu: "shekkaMainMenu" },
+        PAIGE: { menu: "paigeCrewApproach" },
+        PAULETTE: { direct: function () { return window.pauletteAppearance; } },
+        EITAN: { menu: "eitanMenu" },
+        KIRO: { menu: "approachKiro", args: [true] },
+        AMBER: { menu: "amberMainMenu", args: [0] },
+        SLYV: { menu: "slavebreakerApproach" },
+        OLYMPIA: { menu: "approachOlympia" },
+        SAM: { menu: "samMenu" },
+        WULFE: { menu: "approachSiegwulfe" },
+        GIANNA: { direct: function () { return window.giannaAppearance; } },
+        KASE: { direct: function () { return window.kase && window.kase.kaseAppearance; } },
+        RAMIS: { menu: "ramisCrewApproach" },
+        AZRA: { menu: "azraMenu" }
+    };
+    // Written for the crewmates the game and their mods give no Appearance scene.
+    function ownLook(id) {
+        var c = real(id), nm = ROSTER[id].name;
+        if (id === "STEPH") {
+            var has = function (part) { return P(function () { return !!window.tnStephHas(part); }, false); };
+            var t = "Steph Irson, the Galactic Huntress, looks every bit the star of her own nature show, from her sturdy boots to the bow slung across her back.";
+            if (has("ears")) t += " A pair of furry cat ears pokes up from her hair now, twitching at every little sound.";
+            if (has("gray")) t += " Her lips and eyes have taken on a glossy gray sheen since the goo got to her.";
+            if (has("chest")) t += " Her chest has swollen far past what her old khakis were made to hold.";
+            if (has("tail")) t += " A tail sways behind her, wagging whenever she gets excited.";
+            if (stephStage() >= 5) t += " She’s changed a lot since her first episode, and she wears every change with a showman’s pride.";
+            return t;
+        }
+        if (id === "PENNY") {
+            var p = "Penny is a busty fennec fox-girl, short and curvy, with tawny orange-yellow fur, a short punky mohawk and a pair of oversized ears that swivel toward every sound.";
+            p += " Her long, fluffy tail wags behind her whenever you come close, and she keeps her Peacekeeper badge pinned on even aboard your ship.";
+            if (P(function () { return c.hasCock(); }, false)) p += " A sheath tucked between her thighs hides the cock you talked her into growing.";
+            return p;
+        }
+        if (id === "OVERQUEEN") return "Mel’Ysolte, the Overqueen, rises tall on her coils with her hood lifted and her scales gleaming. She carries herself like the queen she is, even aboard your ship.";
+        if (id === "VARMINTPET") return nm + " is a big, blue varmint about the size of a burly terran doberman, squat and rippling with muscle. Spikes crown " + P(function () { return c.mf("his", "her"); }, "its") + " flat head, a pair of them curling like ram horns, and those big green eyes follow you everywhere, hoping for a treat.";
+        var l = P(function () { return c.long; }, "") || "";
+        if (id === "FERUZE" && l.length > 40) return l;
+        return nm + " lets you look " + P(function () { return c.mf("him", "her"); }, "them") + " over.";
+    }
+    function harvestLook(src) {
+        var fn = src.direct ? P(src.direct, null) : P(function () { return window[src.menu]; }, null);
+        if (typeof fn !== "function") return null;
+        if (src.direct) return fn;
+        var NAMES = ["clearOutput", "output", "processTime", "showBust", "showName", "author", "clearMenu", "clearAll", "clearBust",
+            "setButtonDisabled", "addDisabledButton", "addGatedButton", "addButton", "addOverrideItemButton", "mainGameMenu", "userInterface"];
+        var saved = {}, found = null, realFlags = window.flags, shadow = Object.create(null), gone = Object.create(null);
+        NAMES.forEach(function (n) { saved[n] = window[n]; });
+        function grab(slot, label, func) { if (!found && label === "Appearance" && typeof func === "function") found = func; }
+        try {
+            window.flags = new Proxy(realFlags, {
+                get: function (t, k) { if (k in shadow) return shadow[k]; if (gone[k]) return undefined; return t[k]; },
+                set: function (t, k, v) { shadow[k] = v; delete gone[k]; return true; },
+                deleteProperty: function (t, k) { delete shadow[k]; gone[k] = 1; return true; },
+                has: function (t, k) { return (k in shadow) || (!gone[k] && (k in t)); }
+            });
+            NAMES.forEach(function (n) { if (n !== "userInterface") window[n] = function () { }; });
+            window.addButton = grab;
+            window.addGatedButton = grab;
+            fn.apply(null, src.args || []);
+        } catch (err) {
+            dbg("look harvest " + (src.menu || "") + ": " + err);
+        } finally {
+            NAMES.forEach(function (n) { window[n] = saved[n]; });
+            window.flags = realFlags;
+        }
+        return found;
+    }
+    function lookButtons(id) {
+        window.clearMenu();
+        window.addButton(0, "Gear", function () { gearScene(id); }, "Gear", "See and change " + ROSTER[id].name + "’s gear.");
+        window.addButton(1, "Interact", function () { partyTalk(id); }, "Interact", "Hear what " + ROSTER[id].name + " thinks of where you are.");
+        window.addButton(13, "Inventory", function () { window.showInventory({ force: true }); }, "Inventory", "Back to your inventory.");
+        window.addButton(14, "Back", function () { window.mainGameMenu(); });
+    }
+    function crewLook(id) {
+        if (!ROSTER[id]) return;
+        var src = LOOK_SRC[id], fn = src ? harvestLook(src) : null, ok = false;
+        if (fn) {
+            try {
+                window.clearOutput();
+                fn.call(id === "KASE" ? window.kase : null);
+                ok = true;
+            } catch (err) { dbg("look " + id + ": " + err); }
+        }
+        if (!ok) {
+            sceneStart(ROSTER[id].name);
+            P(function () { var b = crewBust(id); if (b) window.showBust(b); });
+            say(ownLook(id));
+        }
+        lookButtons(id);
+    }
+    // The inventory's Inspect button belongs to the inventory panel, not the equipment panel, and
+    // only shows an item card. While a party box is selected it becomes a Look button (Nest's ask)
+    // that opens that crewmate's Appearance page; it goes back to Inspect for anything else.
+    function hookInspect(panel) {
+        if (!panel || panel.__tnInspect || typeof panel.inspectElement !== "function") return;
+        var orig = panel.inspectElement;
+        panel.inspectElement = function () {
+            var it = partySel();
+            if (it && ROSTER[it.tnPartyId]) { openLook(it.tnPartyId); return; }
+            return orig.apply(this, arguments);
+        };
+        panel.__tnInspect = true;
+        P(function () { panel.forceUpdate(); });
+    }
+    function openLook(id) {
+        P(function () { window.popUIStateToMainText(); });
+        crewLook(id);
+    }
+    function inspectOwner(btn) {
+        var key = Object.keys(btn).filter(function (k) { return k.indexOf("__reactFiber") === 0; })[0];
+        var f = key ? btn[key] : null, n = 0;
+        while (f && n < 40) { if (f.stateNode && typeof f.stateNode.inspectElement === "function") return f.stateNode; f = f.return; n++; }
+        return null;
+    }
+    function syncLook() {
+        P(function () {
+            var btn = document.getElementById("buttoninspect");
+            if (!btn) return;
+            var it = partySel(), on = !!(it && ROSTER[it.tnPartyId]);
+            if (on) hookInspect(inspectOwner(btn));
+            var txt = btn.querySelector(".btnTxt"), want = on ? "Look" : "Inspect";
+            if (txt && txt.textContent !== want) txt.textContent = want;
+            if (on) {
+                btn.setAttribute("title", "Look");
+                btn.setAttribute("data-header", "Look");
+                btn.setAttribute("data-body", "See " + ROSTER[it.tnPartyId].name + "’s Appearance.");
+                btn.classList.remove("disabled");
+                btn.__tnLook = 1;
+            } else if (btn.__tnLook) {
+                btn.setAttribute("title", "Inspect");
+                btn.setAttribute("data-header", "Inspect");
+                btn.__tnLook = 0;
+            }
+        });
+    }
+    // A tap on Look opens the Appearance even before the panel has picked up the new click handler.
+    document.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("#buttoninspect") : null;
+        if (!btn) return;
+        var it = partySel();
+        if (!it || !ROSTER[it.tnPartyId]) return;
+        e.stopPropagation();
+        e.preventDefault();
+        openLook(it.tnPartyId);
+    }, true);
+    (function watchLook() {
+        if (!document.body || typeof MutationObserver !== "function") { setTimeout(watchLook, 500); return; }
+        var pending = false;
+        new MutationObserver(function () {
+            if (pending) return;
+            pending = true;
+            setTimeout(function () { pending = false; syncLook(); }, 0);
+        }).observe(document.body, { childList: true, subtree: true });
+    })();
     function closePicker() { var el = document.getElementById("tn-party-picker"); if (el) el.remove(); }
     function openPicker(i) {
         closePicker();
+        dropMissing();
         var d = data(), other = d.slots[1 - i], cur = d.slots[i];
         var wrapEl = document.createElement("div");
         wrapEl.id = "tn-party-picker";
-        var list = eligible().filter(function (id) { return id !== other; });
+        var list = onShip() ? eligible().filter(function (id) { return id !== other; }) : [];
         var html = '<div class="tnpp-box"><div class="tnpp-head">Party slot ' + (i + 1) + '<button type="button" data-tnpp="close" class="tnpp-x" title="Close">×</button></div>';
-        if (!list.length) html += '<div class="tnpp-none">None of your combat-ready crew is aboard right now.</div>';
+        if (!onShip()) html += '<div class="tnpp-none">' + OFF_SHIP + '</div>';
+        else if (!list.length) html += '<div class="tnpp-none">None of your combat-ready crew is aboard right now.</div>';
         list.forEach(function (id) {
             html += '<button type="button" class="tnpp-row' + (id === cur ? " tnpp-on" : "") + '" data-tnpp="' + id + '"><span class="tnpp-logo">' + logoFor(id) + '</span><span class="tnpp-text"><b>' + esc(ROSTER[id].name) + "</b><br>Level " + level(id) + " " + esc(careersText(id)) + "</span></button>";
         });
         if (onCrew("KASE") && kaseHurt("KASE")) html += '<div class="tnpp-none">Kase can’t come along until his broken arm heals.</div>';
         if (cur) html += '<button type="button" class="tnpp-row tnpp-empty" data-tnpp="empty"><span class="tnpp-logo">' + LOGOS.empty() + '</span><span class="tnpp-text">Leave the slot empty</span></button>';
-        html += '<div class="tnpp-foot">Gear, perks and orders: the Party button on the room menu.</div></div>';
+        html += '<div class="tnpp-foot">Gear, perks and behavior: Party in the Codex.</div></div>';
         wrapEl.innerHTML = html;
         wrapEl.addEventListener("click", function (ev) {
             var b = ev.target.closest ? ev.target.closest("[data-tnpp]") : null;
@@ -1677,8 +2471,8 @@
             var v2 = b.getAttribute("data-tnpp");
             if (v2 === "close") { closePicker(); return; }
             if (v2 === "empty") d.slots[i] = null;
-            else if (ROSTER[v2]) { d.slots[i] = v2; fol(v2); }
-            save(); closePicker(); refreshPanel();
+            else if (ROSTER[v2] && onShip() && available(v2)) { d.slots[i] = v2; fol(v2); }
+            save(); closePicker(); clearPartySel(); refreshPanel();
         });
         document.body.appendChild(wrapEl);
     }
@@ -1687,10 +2481,47 @@
         var st = document.createElement("style");
         st.id = "tn-crew-party-css";
         st.textContent =
-            ".equipmentCard .equipmentContent .equipmentRow.tnPartyRow{order:2;margin-top:0;margin-bottom:4%;justify-content:space-between}" +
+            // Party boxes on the inside of the accessory boxes (half or three-quarter size).
+            ".equipmentCard .equipmentContent .equipmentRow .tnPartyPair{display:flex;align-self:center;margin-left:auto;margin-right:2%;pointer-events:none}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnPartyPair .equipmentSlot.tnPartySlot{margin:0}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_half{width:6.5%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_half .equipmentSlot.tnPartySlot{width:100%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_wide{width:21%;flex-direction:row}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_wide .equipmentSlot.tnPartySlot{width:46.4%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_wide .equipmentSlot.tnPartySlot + .equipmentSlot.tnPartySlot{margin-left:7.2%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnPartyPair.tnParty_cornerL,.equipmentCard .equipmentContent .equipmentRow .tnPartyPair.tnParty_cornerR{width:24.75%;align-items:center}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnPartyPair.tnParty_cornerL{margin-left:2%;margin-right:auto}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_cornerL .equipmentSlot.tnPartySlot:first-child,.equipmentCard .equipmentContent .equipmentRow .tnParty_cornerR .equipmentSlot.tnPartySlot:last-child{width:52.53%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_cornerL .equipmentSlot.tnPartySlot:last-child{width:39.39%;margin-left:8.08%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnParty_cornerR .equipmentSlot.tnPartySlot:first-child{width:39.39%;margin-right:8.08%}" +
+            ".equipmentCard .equipmentContent .equipmentRow .tnPartySlot .box .content .svgContainer{padding:6%}" +
+            // The party row makes the paper doll taller, so let the item card shrink and scroll inside
+            // instead of spilling over the button row (Nest saw it cover Unequip and Interact).
+            ".inventory > .flex-column > .itemCard{min-height:0;overflow:hidden}" +
+            ".inventory > .flex-column > .itemCard .itemCardBody{min-height:2.5em}" +
+            // A selected party slot shows only the crewmate's name, a Crewmate label and one line of text.
+            ".itemCard:has(.tnPartyTip) .itemCardFooter,.itemCard:has(.tnPartyTip) .footer_hr{display:none}" +
+            ".itemCard:has(.tnPartyTip) .itemType{visibility:hidden;position:relative}" +
+            ".itemCard:has(.tnPartyTip) .itemType::after{content:'Crewmate';visibility:visible;position:absolute;right:0;top:0;white-space:nowrap}" +
+            "#tnCodexPartySection{clear:both;padding-top:0.5em}#tnCodexPartySection .optionCategory{cursor:pointer;user-select:none}#tnCodexPartySection .optionCategory:active{background:var(--highlightColor,#8D31B0)}" +
             ".tnPartySlot .svgContainer.tnPartyLogo{display:flex;align-items:center;justify-content:center;opacity:.55}" +
             ".tnPartySlot.tnPartyFull .svgContainer.tnPartyLogo{opacity:1}" +
             ".tnPartySlot .svgContainer.tnPartyLogo svg{width:70%;height:70%}" +
+            ".tncg{display:grid;grid-template-columns:1fr minmax(120px,1.4fr) 1fr;gap:8px;align-items:center;max-width:520px;margin:0 auto 12px;padding:10px;background:#16181d;border:1px solid #3a3f4b;border-radius:10px;color:#e4e6eb}" +
+            ".tncg-col{display:flex;flex-direction:column;gap:8px}" +
+            ".tncg-slot{display:flex;flex-direction:column;align-items:center;cursor:pointer;text-align:center;line-height:1.15}" +
+            ".tncg-box{width:56px;height:56px;border:1px solid #3a3f4b;border-radius:8px;background:#20232a;display:flex;align-items:center;justify-content:center;color:#9fd0ff}" +
+            ".tncg-box svg{width:80%;height:80%}" +
+            ".tncg-full .tncg-box{border-color:#5a6372}" +
+            ".tncg-on .tncg-box{border-color:#5aa9e6;box-shadow:0 0 0 2px rgba(90,169,230,.35)}" +
+            ".tncg-slot:hover .tncg-box{background:#2a2e37}" +
+            ".tncg-none{font-size:1.6em;opacity:.45}" +
+            ".tncg-lab{font-size:.8em;opacity:.75;margin-top:3px}" +
+            ".tncg-item{font-size:.85em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+            ".tncg-mid{display:flex;align-items:flex-end;justify-content:center;min-height:180px}" +
+            ".tncg-img{max-width:100%;max-height:300px;object-fit:contain}" +
+            ".tncg-logo{width:96px;height:96px;color:#9fd0ff}" +
+            ".tncg-foot{grid-column:1 / -1;text-align:center;font-weight:700;opacity:.85}" +
             "#tn-party-picker{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:inherit}" +
             "#tn-party-picker .tnpp-box{background:#16181d;color:#e4e6eb;border:1px solid #3a3f4b;border-radius:10px;padding:12px;width:min(420px,92vw);max-height:86vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.6)}" +
             "#tn-party-picker .tnpp-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:1.1em;margin-bottom:8px}" +
@@ -1704,21 +2535,98 @@
     }
 
     // ---------------------------------------------------------------------------
-    // Party button on the room menu
+    // Party button on Codex > Log > Companions (Quest Helper's page). Nest asked for it there
+    // and nowhere else, so rooms don't get a Party button. Aboard Steele's ship it shows whenever
+    // a crewmate could come along; once Steele leaves the ship it shows only with someone in the party.
     // ---------------------------------------------------------------------------
-    function hookMainMenu() {
-        return wrap(window, "mainGameMenu", "__tnCrewParty", function (orig) {
-            return function () {
-                var res = orig.apply(this, arguments);
-                try {
-                    if (modOn() && (eligible().length || tikaWorn()) && !P(function () { return !!CM().combatContainer; }, false)) {
-                        var slot = freeSlot([13, 9, 8, 4, 3, 2, 1]);
-                        if (slot >= 0) window.addButton(slot, "Party", partyScene, null, "Party", "Choose up to two crewmates to come along on adventures, hand them gear, pick their perks and hear what they think.");
-                    }
-                } catch (err) { dbg("main menu: " + err); }
-                return res;
-            };
+    function onShip() { return P(function () { return !!window.InPCShipInterior(); }, false); }
+    var PARTY_TIP = "Choose up to two crewmates to come along on adventures, hand them gear, pick their perks and hear what they think.";
+    // On the ship: whenever a crewmate can come along. Off the ship: only while someone is in the party.
+    function partyShowable() {
+        if (!modOn()) return false;
+        return onShip() ? !!(eligible().length || tikaWorn() || partyIds().length) : !!partyIds().length;
+    }
+    function codexPartyButton() {
+        if (!partyShowable()) return;
+        var back = P(function () { return window.tnQuestHelper.showCompanions; }, null);
+        window.addButton(0, "Party", function () { partyBack = back; partyScene(); }, "Party", PARTY_TIP);
+    }
+    // Quest Helper on and switched on in TN Mod Settings.
+    function qhOn() {
+        return !!window.tnQuestHelper && P(function () {
+            return window.tnModMenuActive !== true || typeof window.isTnModEnabled !== "function" || window.isTnModEnabled("TN_QuestHelper") !== false;
+        }, true);
+    }
+    function codexBack() { P(function () { window.mainGameMenu(); }); P(function () { window.showCodex(); }); }
+    function partyFromCodex() { partyBack = codexBack; partyScene(); }
+    // Codex main page: Party in the empty bottom-left spot, only while Quest Helper is off
+    // (with it on, Party is on Codex > Log > Companions). Nest's ask.
+    function addMainCodexParty() {
+        if (qhOn() || !partyShowable()) return;
+        var b = P(function () { return window.ui.state.buttons[10]; }, null);
+        if (b && b.title) return;
+        window.addButton(10, "Party", partyFromCodex, "Party", PARTY_TIP);
+    }
+    function hookCodexMain() {
+        var ui = window.ui;
+        if (!ui || typeof ui.generateCodexButtons !== "function") return false;
+        var ok = wrap(ui, "generateCodexButtons", "__tnCpCodex", function (orig) {
+            return function () { var res = orig.apply(this, arguments); P(addMainCodexParty); return res; };
         });
+        if (ok) window.generateCodexButtons = function () { return window.ui.generateCodexButtons(); };
+        return ok;
+    }
+    // Other Codex pages: Party in the left bar, under Wiki, whether Quest Helper is on or not. Nest's ask.
+    var SIDE_ID = "tnCodexPartySection";
+    function codexHead() {
+        var heads = document.querySelectorAll(".sidebarDetailsContainer > .headerText");
+        for (var i = 0; i < heads.length; i++) if (/^Codex(?!: Mail)/.test((heads[i].textContent || "").trim())) return heads[i];
+        return null;
+    }
+    function syncSide() {
+        var old = document.getElementById(SIDE_ID);
+        var head = P(function () { return window.ui.state.mainElement === 7; }, false) ? codexHead() : null;
+        var want = !!head && (head.textContent || "").trim() !== "Codex" && partyShowable();
+        if (!want) { if (old) old.remove(); return; }
+        var host = head.parentElement, after = document.getElementById("tnCodexWikiSection");
+        if (!after || after.parentElement !== host) {
+            after = head;
+            for (var c = head.nextElementSibling; c; c = c.nextElementSibling) if (c.classList && c.classList.contains("headerLine")) { after = c; break; }
+        }
+        if (old && old.parentElement === host && old.previousElementSibling === after) return;
+        if (old) old.remove();
+        var sec = document.createElement("div");
+        sec.id = SIDE_ID;
+        var btn = document.createElement("div");
+        btn.className = "optionCategory";
+        btn.setAttribute("role", "button");
+        btn.setAttribute("tabindex", "0");
+        btn.title = PARTY_TIP;
+        var label = document.createElement("span");
+        label.textContent = "Party";
+        btn.appendChild(label);
+        function run(ev) { ev.preventDefault(); ev.stopPropagation(); P(partyFromCodex); }
+        btn.addEventListener("click", run);
+        btn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") run(ev); });
+        sec.appendChild(btn);
+        host.insertBefore(sec, after.nextSibling);
+    }
+    // Runs when the page changes, not on a timer.
+    function watchSide() {
+        if (!document.body || typeof MutationObserver !== "function") return false;
+        var queued = false;
+        new MutationObserver(function () {
+            if (queued) return;
+            queued = true;
+            setTimeout(function () { queued = false; P(syncSide); }, 60);
+        }).observe(document.body, { childList: true, subtree: true });
+        return true;
+    }
+    function hookCodex() {
+        var qh = window.tnQuestHelper;
+        if (!qh || !Array.isArray(qh.companionButtons)) return false;
+        if (qh.companionButtons.indexOf(codexPartyButton) < 0) qh.companionButtons.push(codexPartyButton);
+        return true;
     }
 
     // ---------------------------------------------------------------------------
@@ -1805,14 +2713,16 @@
     }
     function pageHtml() {
         var d = data();
-        var html = "Two crewmates can come along on adventures. Pick them in the Party row of your inventory's Current Equipment panel, or with the Party button on the room menu, where you also hand them gear, pick their perks and hear what they think. In fights, the Party button gives them orders without using your turn." +
+        var html = "Two crewmates can come along on adventures. Pick them in the Party row of your inventory's Current Equipment panel (tap a filled box, then Interact to hear them), or with the Party button in the Codex (Log > Companions, the main page's bottom-left spot without Quest Helper, or the left bar under Wiki), where you also hand them gear, pick their perks and hear what they think. In fights, the Party button gives them orders without using your turn." +
             "\n\nCareers: Dane, Feruze, Syri, Paige, Paulette, Eitan, Amber, your varmint and Ramis are Mercenaries; Penny mixes Smuggler and Mercenary; Kase mixes Tech Specialist and Mercenary; Anno, Shekka, Olympia, Wulfe and Gianna are Tech Specialists; Azra, the Overqueen, Kiro, Sam and the Slyveren slave are Smugglers; Tika and Zero Plus are Tech Specialist healers with their own healing moves from level 1 to 15." +
             "\n\nParty now: " + (partyIds().map(function (id) { return ROSTER[id].name + " (level " + level(id) + ")"; }).join(", ") || "nobody") + "." +
             "\n\n<b>Join fights: " + (d.opts.join ? "On" : "Off") + "</b>\n" + (d.opts.join ? "Your party fights beside you in ground fights." : "Your party stays out of fights.") +
             "\n\n<b>Level cap 15: " + (d.opts.cap15 ? "On" : "Off") + "</b>\n" + (d.opts.cap15 ? "Steele can reach level 15 and pick the new level 14 and 15 perks." : "Steele stops at the game's level 13.") +
+            "\n\n<b>Crew use Tease Restore: " + (d.opts.crewRestore !== false ? "On" : "Off") + "</b>\n" + (d.opts.crewRestore !== false ? "With the Tease Restore mod on, your crewmates' teases follow its Classic hit chance and Ignore enemy lust defense switches, like yours." : "Your crewmates' teases use the current game's rules, even with Tease Restore on.") +
             "\n\nBefore removing this mod, use Send everyone home so the gear you handed out comes back to your inventory." + (lastMsg ? "\n\n" + lastMsg : "");
         html += '<button type="button" data-mod-act="join">Join fights: ' + (d.opts.join ? "On" : "Off") + "</button>";
         html += '<button type="button" data-mod-act="cap">Level cap 15: ' + (d.opts.cap15 ? "On" : "Off") + "</button>";
+        html += '<button type="button" data-mod-act="crewRestore">Crew use Tease Restore: ' + (d.opts.crewRestore !== false ? "On" : "Off") + "</button>";
         html += '<button type="button" data-mod-act="home">Send everyone home</button>';
         var pick = d.opts.eitanName || "auto";
         html += '<div style="margin-top:10px"><b>What Eitan calls Steele:</b> <select data-tn-cp-eitan="1">';
@@ -1855,6 +2765,7 @@
                 var d = data();
                 if (act === "join") { d.opts.join = !d.opts.join; save(); lastMsg = ""; return true; }
                 if (act === "cap") { d.opts.cap15 = !d.opts.cap15; save(); lastMsg = ""; return true; }
+                if (act === "crewRestore") { d.opts.crewRestore = d.opts.crewRestore === false; save(); lastMsg = ""; return true; }
                 if (act === "home") { lastMsg = sendEveryoneHome(); refreshPanel(); return true; }
                 return false;
             }
@@ -1865,17 +2776,21 @@
     // ---------------------------------------------------------------------------
     // Start-up
     // ---------------------------------------------------------------------------
-    var done = { perks: false, attacks: false, combat: false, menu: false, mod: false, they: false, theyText: false };
+    var done = { perks: false, attacks: false, combat: false, codex: false, codexMain: false, side: false, mod: false, they: false, theyText: false };
     function installStep() {
         if (!done.perks) done.perks = !!P(addPerkRecords, false);
         if (!done.attacks) done.attacks = !!P(addAttacks, false);
         if (!done.combat) done.combat = !!P(hookCombat, false);
-        if (!done.menu) done.menu = !!P(hookMainMenu, false);
+        if (!done.codex) done.codex = !!P(hookCodex, false);
+        if (!done.codexMain) done.codexMain = !!P(hookCodexMain, false);
+        if (!done.side) done.side = !!P(watchSide, false);
         if (!done.mod) done.mod = !!P(registerMenu, false);
         if (!done.they) done.they = !!P(hookThey, false);
         if (!done.theyText) done.theyText = !!P(hookTheyText, false);
         P(addCss);
-        return done.perks && done.attacks && done.combat && done.menu && done.they && done.theyText && (done.mod || window.tnModMenuActive === false);
+        P(function () { if (!window.__tnCrewGearClick) { window.__tnCrewGearClick = true; document.addEventListener("click", onGearCardClick, true); } });
+        P(hookRows);
+        return done.perks && done.attacks && done.combat && (done.codex || !window.tnQuestHelper) && done.codexMain && done.side && done.they && done.theyText && (done.mod || window.tnModMenuActive === false);
     }
     (function loop(tries) {
         if (installStep()) { dbg("Crew Party ready"); return; }
@@ -1884,10 +2799,11 @@
     })(0);
 
     window.tnCrewParty = {
-        data: data, level: level, partyIds: partyIds, buildCopy: buildCopy, fol: fol, openLevel: openLevel, respec: respec, choicesAt: choicesAt,
-        HEAL: HEAL, NEW_PERKS: NEW_PERKS, logoFor: logoFor, talkText: talkText, lineFor: lineFor, partyScene: partyScene,
+        data: data, level: level, partyIds: partyIds, buildCopy: buildCopy, fol: fol, openLevel: openLevel, perkScene: perkScene, respec: respec, choicesAt: choicesAt,
+        HEAL: HEAL, NEW_PERKS: NEW_PERKS, logoFor: logoFor, talkText: talkText, lineFor: lineFor, partyScene: partyScene, openPicker: openPicker,
         partyCombatMenu: partyCombatMenu, memberCombatMenu: memberCombatMenu, orders: function () { return orders; },
         giveItem: giveItem, takeBack: takeBack, gearSlots: gearSlots, sendEveryoneHome: sendEveryoneHome, installed: function () { return done; },
-        awardXP: awardXP, tikaWorn: tikaWorn, available: available, fill: fill, eitanName: eitanName, applyVarmintGender: applyVarmintGender, fixThey: fixThey, pageHtml: pageHtml, partyInFight: partyInFight, doHeal: doHeal, canHeal: canHeal, partyTurn: partyTurn, save: save
+        awardXP: awardXP, crewLook: crewLook, harvestLook: harvestLook, LOOK_SRC: LOOK_SRC, partyItem: partyItem, hookInspect: hookInspect, syncLook: syncLook, HUNT: HUNT, doHunt: doHunt, huntPick: huntPick, huntShot: huntShot, openingShots: openingShots, stephTalk: stephTalk, hasBow: hasBow, eligible: eligible, tikaWorn: tikaWorn, available: available, fill: fill, eitanName: eitanName, applyVarmintGender: applyVarmintGender, fixThey: fixThey, pageHtml: pageHtml, syncSide: syncSide, qhOn: qhOn, partyInFight: partyInFight, doHeal: doHeal, canHeal: canHeal, partyTurn: partyTurn, save: save,
+        crewTease: crewTease, canTease: canTease, teaseRoll: teaseRoll, restorePart: restorePart, teaseBlock: teaseBlock, teaseDamage: teaseDamage
     };
 })();

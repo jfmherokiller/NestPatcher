@@ -37,7 +37,9 @@
      they take (mother's, father's or a mix), and their eye colour, hair colour and skin tone.
    - Pregnancies: who is carrying what, and how far along.
    Bio-Sciences lab staff (hire Tika and Zero Plus off your crew): harvests 4,000, transfers 2,000.
-   Dr. Lessau (Uveto), Gene Edit (15,000): edits babies already on the way through this mod.
+   Dr. Lessau (Uveto), Gene Edit (15,000): edits babies already on the way, through this mod or any
+   game pregnancy (Steele's or a character's). Rahn eggs from Breedwell can't be changed: the
+   surrogacy contract forbids it, and Quaelle's induction now says so (.mod parts 3 and 4).
    Harvest? (crew lovers' menus): a free sample, or eggs for a 4,000 kit, straight to the freezer.
    Mix and match: any lover's eggs with any lover's sample; you or Briget (if not with child) carry.
    Pregnancies: Steele's is a real game pregnancy ("TNIVFPregnancy"; belly, codex, birth scene),
@@ -316,16 +318,19 @@
         var t = info.tailor || {};
         var mom = ch(info.mom), dad = ch(info.dad);
         var other = info.mom === "PC" ? info.dad : info.mom;
-        var parentName = bothOthers(info) ? pairName(info) : other === "PC" ? "Steele" : nameOf(other);
+        var parentName = isClone(info) ? "Steele (Clone)" : bothOthers(info) ? pairName(info) : other === "PC" ? "Steele" : nameOf(other);
+        if (isClone(info)) lastClones = [];
         var momRace = raceOf(info.mom), dadRace = info.dad && ch(info.dad) ? raceOf(info.dad) : momRace;
         var rt = raceType(t.race === "mother" ? info.mom : t.race === "father" ? info.dad : other, other);
         var added = 0, girls = 0;
+        inAddKids++;
         for (var i = 0; i < n; i++) {
             var sex;
             if (t.sex === "girls") sex = "f";
             else if (t.sex === "boys") sex = "m";
             else if (t.sex === "herms") sex = "h";
             else if (t.sex === "mixed") sex = i % 2 === 0 ? "f" : "m";
+            else if (isClone(info) && info.sex) sex = info.sex;
             else sex = rnd(2) === 0 ? "f" : "m";
             if (sex === "f") girls++;
             try {
@@ -349,9 +354,11 @@
                 c.MaturationRate = 1;
                 c.BornTimestamp = born;
                 cm.kd.addChild(c);
+                if (isClone(info)) lastClones.push(c);
                 added++;
             } catch (err) { dbg("could not add a child: " + err); }
         }
+        inAddKids--;
         try {
             var st = gameModule(31317);
             if (st && st.s && typeof st.s.track === "function") {
@@ -363,8 +370,19 @@
         info.lastGirls = girls;
         return added;
     }
+    var inAddKids = 0;
     // Nest's ask: two lovers can have their own kids, with Steele as the carrier or guardian.
     function bothOthers(inf) { return !!inf && inf.mom && inf.dad && inf.mom !== "PC" && inf.dad !== "PC"; }
+    // Steele as both parents (Self-Clone mod, or Steele's own sample in the IUI suite): a baby clone of Steele.
+    function isClone(inf) { return !!inf && inf.mom === "PC" && inf.dad === "PC"; }
+    // The clone's sex at conception: like Steele (default), or nature decides (Self-Clone setting).
+    function cloneSex() {
+        var mode = P(function () { return window.tnSelfClone.sexMode(); }, "like");
+        if (mode !== "like") return "";
+        var c = P(function () { return pc.hasCock(); }, false), v = P(function () { return pc.hasVagina(); }, false);
+        return c && v ? "h" : v ? "f" : c ? "m" : "";
+    }
+    var lastClones = [];
     function pairName(inf) { return inf.mom === inf.dad ? nameOf(inf.mom) : nameOf(inf.mom) + " and " + nameOf(inf.dad); }
     // "your twins", or "Dane and Anno's twins" when neither parent is Steele.
     function whose(inf) { return bothOthers(inf) ? pairName(inf) + "’s" : "your"; }
@@ -465,6 +483,7 @@
     }
     function who(inf) {
         if (!inf) return "the baby";
+        if (isClone(inf)) return inf.n > 1 ? "twin clones of yourself" : "a baby clone of yourself";
         var other = inf.mom === "PC" ? inf.dad : inf.mom;
         var nm = bothOthers(inf) ? pairName(inf) + "’s" : other === "PC" ? "your own" : nameOf(other) + "’s";
         return nm + " " + (inf.n > 1 ? (inf.n === 2 ? "twins" : "triplets") : "child");
@@ -473,7 +492,7 @@
         var inf = pcInfo();
         var lines = [
             "",
-            "Bianca’s clinic pings your Codex: your IVF pregnancy has taken. You’re carrying " + who(inf) + ".",
+            inf && inf.how === "self" ? "Your Codex flags a change in your hormones: you’re pregnant. You’re carrying " + who(inf) + ", made from nothing but you." : isClone(inf) ? "The Tavros nursery pings your Codex: your insemination took. You’re carrying " + who(inf) + "." : "Bianca’s clinic pings your Codex: your IVF pregnancy has taken. You’re carrying " + who(inf) + ".",
             "Your [pc.belly] has started to round out with " + who(inf) + ".",
             "You’re very obviously pregnant now, your belly round and heavy with " + who(inf) + ".",
             "Your belly is huge and taut. " + cap(who(inf)) + (inf && inf.n > 1 ? " are" : " is") + " due any day now."
@@ -498,7 +517,7 @@
         if (inf.egg) incubate(n, inf); else addKids(n, inf, now());
         P(function () { mother.bellyRatingMod -= d.pregnancyBellyRatingContribution; });
         P(function () { d.reset(); });
-        jset("TN_NIVF_PC_LAST", { n: n, girls: inf.lastGirls || 0, mom: inf.mom, dad: inf.dad, egg: !!inf.egg });
+        jset("TN_NIVF_PC_LAST", { n: n, girls: inf.lastGirls || 0, mom: inf.mom, dad: inf.dad, egg: !!inf.egg, sex: inf.sex || "" });
         jset("TN_NIVF_PC", undefined);
         var queued = P(function () {
             if (!window.EventFunctorMap || !window.EventFunctorMap.has(BIRTH_EVENT)) return false;
@@ -507,6 +526,7 @@
             return true;
         }, false);
         if (!queued && inf.egg) P(function () { AddLogEvent("You laid " + whose(inf) + " " + eggWord(n) + "! The incubator on the Tavros nursery’s Specialist Deck has " + (n > 1 ? "them" : "it") + " now.", "good"); });
+        else if (!queued && isClone(inf)) P(function () { AddLogEvent("You gave birth to " + (n > 1 ? "twin clones" : "a baby clone") + " of yourself! The Tavros nursery has " + (n > 1 ? "them" : "the little one") + " now.", "good"); });
         else if (!queued) P(function () { AddLogEvent("You gave birth to " + whose(inf) + " " + babyWord(n, inf.lastGirls || 0) + "! The Tavros nursery has them now.", "good"); });
     }
     function birthScene() {
@@ -526,6 +546,7 @@
             addButton(0, "Next", function () { P(mainGameMenu); });
             return;
         }
+        if (isClone(l)) { cloneBirthScene(l); return; }
         output(parse(para(
             "A deep, rolling ache low in your belly stops you in your tracks. Then another, closer than the last. Your water breaks a moment later, and there’s no more wondering.",
             "You get yourself somewhere safe and call the Tavros nursery’s emergency line. Their medical staff stay with you every step of the way, and the next few hours are a blur of breathing and pushing and swearing.",
@@ -534,6 +555,42 @@
                 : "And then you’re holding your " + w + ", pink and wrinkly and furious about the whole business. Everything is right where it should be; Dr. Rewell would be pleased with his work." + (other && other !== "PC" ? " " + nameOf(other) + " is going to be over the moon." : ""),
             "A nursery transport comes for the little" + (l.n > 1 ? " ones" : " one") + " once you’ve had a while together. They’ll be safe and looked after in the Tavros nursery until you can visit."
         )));
+        addButton(0, "Next", function () { P(mainGameMenu); });
+    }
+    // Nest's ask (Self-Clone): Steele's own egg and seed make a baby clone of Steele.
+    function cloneWord(l) {
+        var one = l.sex === "h" ? "little herm" : l.sex === "f" ? "little girl" : l.sex === "m" ? "little boy" : "little one";
+        if (l.n > 1) return l.sex === "h" ? "twin little herms" : l.sex === "f" ? "twin girls" : l.sex === "m" ? "twin boys" : "twins";
+        return one;
+    }
+    function cloneBirthScene(l) {
+        output(parse(para(
+            "A deep, rolling ache low in your belly stops you in your tracks. Then another, closer than the last. Your water breaks a moment later, and there’s no more wondering.",
+            "You get yourself somewhere safe and call the Tavros nursery’s emergency line. Their medical staff stay with you every step of the way, and the next few hours are a blur of breathing and pushing and swearing.",
+            "And then you’re holding " + (l.n > 1 ? "them: " + cloneWord(l) + ", identical down to the last crease" : "your " + cloneWord(l)) + ". " + (l.n > 1 ? "They have" : "The baby has") + " your [pc.eyeColor] eyes, your [pc.skinFurScales] and the start of your [pc.hairColor] hair; " + (l.n > 1 ? "they’re" : "it’s") + " you, all over again, just very small and very loud about it. Nobody else’s genes went into " + (l.n > 1 ? "them" : "this one") + ", and the nurse runs her scanner over " + (l.n > 1 ? "them" : "the baby") + " twice just to be sure. " + say("Healthy as anything. And the spitting image of you, literally."),
+            "A nursery transport will come for " + (l.n > 1 ? "them" : "the little one") + " once you’ve had a while together, and " + (l.n > 1 ? "they’ll" : "they’ll") + " be safe and looked after in the Tavros nursery until you can visit.",
+            "The nurse lifts her datapad. " + say("Do you have a name picked out" + (l.n > 1 ? " for them?" : "?"))
+        )));
+        var kids = lastClones.slice();
+        addButton(0, "Name", function () { cloneNameStep(kids, 0); }, "Name", "Give " + (kids.length > 1 ? "each of them" : "the baby") + " a name.");
+        addButton(1, "No Name", function () { cloneNamed(kids); }, "No Name", "Leave " + (kids.length > 1 ? "them" : "the baby") + " unnamed for now.");
+    }
+    function cloneNameStep(kids, i) {
+        if (i >= kids.length) { cloneNamed(kids); return; }
+        clearOutput(); clearMenu();
+        output(kids.length > 1 ? "What do you name the " + (i === 0 ? "first" : "second") + " one?" : "What do you name the baby?");
+        P(function () { displayInput(); });
+        addButton(0, "Next", function () {
+            var nm = String(P(function () { return getInputText(); }, "") || "").replace(/[<>\[\]]/g, "").trim().slice(0, 24);
+            P(function () { removeInput(); });
+            if (nm && kids[i]) kids[i].Name = nm;
+            cloneNameStep(kids, i + 1);
+        });
+    }
+    function cloneNamed(kids) {
+        clearOutput(); clearMenu();
+        var names = kids.map(function (k) { return k && k.Name; }).filter(function (x) { return !!x; });
+        output(names.length ? "The nurse types " + names.join(" and ") + " into the nursery’s records, and smiles at you over the top of her datapad." : "The nurse leaves the name field empty. Plenty of time for that.");
         addButton(0, "Next", function () { P(mainGameMenu); });
     }
     function ensureHandler() {
@@ -641,6 +698,10 @@
         dbg("IUI " + carrier + " with " + dadKey + ": " + Math.round(chance * 100) + "% -> " + (hit ? "took" : "no"));
         if (!hit) return "no";
         var info = { mom: carrier, dad: dadKey, carrier: carrier, how: "iui" };
+        if (carrier === "PC" && dadKey === "PC") {
+            info.sex = cloneSex();
+            return pcImplant(rnd(10) === 0 ? 2 : 1, info) ? "pregnant" : ""; // about 1 in 10: identical twins
+        }
         if (carrier === "PC") {
             var h = gameHandlerFor(dadKey), slot = pcSlotFree();
             if (slot < 0) return "";
@@ -808,14 +869,14 @@
         clearOutput(); output("Who is it for?");
         var opts = [];
         var dad = ownerKey(srcOwner(iui.src));
-        if (dad !== "PC") opts.push("PC");
+        opts.push("PC"); // Self-Clone: Steele can carry their own sample too.
         freeLoverWombs().forEach(function (k) { if (k !== dad) opts.push(k); });
         if (!opts.length) { output("\n\nNobody has a free womb for this one right now."); next(iuiStart); return; }
         choiceMenu(opts.map(function (k) {
             if (k === "PC") {
                 var reason = !P(function () { return pc.hasVagina(); }, false) ? "You need a pussy for this." : pcSlotFree() < 0 ? "You’re already pregnant." : iuiChance("PC", srcCls(iui.src)) <= 0 ? "You’re infertile right now: birth control, Sterilex or the like." : "";
                 if (reason) return { l: "You", tip: reason };
-                return { l: "You", fn: function () { iui.carrier = "PC"; iuiConfirm(); }, tip: Math.round(iuiChance("PC", srcCls(iui.src)) * 100) + "% chance." };
+                return { l: "You", fn: function () { iui.carrier = "PC"; iuiConfirm(); }, tip: Math.round(iuiChance("PC", srcCls(iui.src)) * 100) + "% chance." + (dad === "PC" ? " Your own egg and your own seed: a baby clone of you." : "") };
             }
             return { l: nameOf(k), fn: function () { iui.carrier = k; iuiConfirm(); }, tip: Math.round(iuiChance(k, srcCls(iui.src)) * 100) + "% chance." };
         }), iuiStart);
@@ -823,7 +884,7 @@
     function iuiConfirm() {
         clearOutput(); clearMenu();
         var dad = ownerKey(srcOwner(iui.src));
-        output(parse("The nurse checks the sample’s label. " + (iui.carrier === "PC" ? "You" : nameOf(iui.carrier)) + ", with " + (dad === "PC" ? "your own seed" : ownerLabel(srcOwner(iui.src)) + "’s seed") + ". " + say("About a " + Math.round(iuiChance(iui.carrier, srcCls(iui.src)) * 100) + " percent chance it takes. Shall we?")));
+        output(parse("The nurse checks the sample’s label. " + (iui.carrier === "PC" ? "You" : nameOf(iui.carrier)) + ", with " + (dad === "PC" ? "your own seed" : ownerLabel(srcOwner(iui.src)) + "’s seed") + ". " + (iui.carrier === "PC" && dad === "PC" ? "She raises an eyebrow. " + say("Your egg and your own sample. If it takes, the baby will be a clone of you: every gene yours.") + " " : "") + say("About a " + Math.round(iuiChance(iui.carrier, srcCls(iui.src)) * 100) + " percent chance it takes. Shall we?")));
         addButton(0, "Go Ahead", iuiDo);
         addButton(14, "Back", iuiStart);
     }
@@ -1170,7 +1231,7 @@
     function tailorText(t) {
         if (!t) return "None (nature decides).";
         var sex = { natural: "nature decides", girls: "all girls", boys: "all boys", herms: "all intersex", mixed: "half and half" }[t.sex || "natural"];
-        var race = { mother: "mother’s side", father: "father’s side", mix: "a mix of both" }[t.race || "mix"];
+        var race = { mother: "mother’s side", father: "father’s side", mix: "a mix of both", natural: "nature decides", pc: "your side" }[t.race || "mix"];
         return "Sex: " + sex + ". Race: " + race + ". Eyes: " + (t.eyes || "either parent’s") + ". Hair: " + (t.hair || "either parent’s") + ". Skin: " + (t.skin || "either parent’s") + ".";
     }
     function cost() { return transferCost() + (sess.tailor ? TAILOR_COST : 0); }
@@ -1213,7 +1274,7 @@
         output(parse("\n\n" + tailorText(c.t) + "\n\n" + say(c.closing)));
         clearMenu();
         addButton(0, "Sex", function () { optMenu("Sex", [["Nature", "natural"], ["All Girls", "girls"], ["All Boys", "boys"], ["Intersex", "herms"], ["Half & Half", "mixed"]], "sex"); });
-        addButton(1, "Race", function () { optMenu("Race", [["Mother’s", "mother"], ["Father’s", "father"], ["A Mix", "mix"]], "race"); });
+        addButton(1, "Race", function () { optMenu("Race", c.raceOpts || [["Mother’s", "mother"], ["Father’s", "father"], ["A Mix", "mix"]], "race"); });
         addButton(2, "Eyes", function () { colorMenu("Eyes", EYES, "eyes", "eyeColor"); });
         addButton(3, "Hair", function () { colorMenu("Hair", HAIR, "hair", "hairColor"); });
         addButton(4, "Skin", function () { colorMenu("Skin", SKIN, "skin", "skinTone"); });
@@ -1462,9 +1523,9 @@
     }
 
     /* ---------- Dr. Lessau (Uveto): gene editing babies already on the way ---------- */
-    // Nest's ask: Lessau stays head researcher and does it in his own laboratory. Only babies
-    // conceived through this mod (IVF, or an IUI that used this mod's pregnancy) can be edited,
-    // because those are the births this mod writes the child records for.
+    // Nest's ask: Lessau stays head researcher and does it in his own laboratory. He can edit this
+    // mod's IVF babies and, since 3.3.2, any of the game's own pregnancies too (Steele's or a
+    // character's), except rahn eggs: the Breedwell surrogacy contract forbids any change to them.
     var LESSAU_COST = 15000; // Nest's price
     var edit = null;
     function lessauHeader() { clearOutput(); clearMenu(); P(function () { window.showLessau(); }); P(function () { author("TN"); }); }
@@ -1480,11 +1541,87 @@
         if (key === "PC") { var inf = pcInfo(); if (!inf) return false; inf.tailor = tailor; jset("TN_NIVF_PC", inf); return true; }
         var o = lovers(); if (!o[key]) return false; o[key].info = o[key].info || {}; o[key].info.tailor = tailor; saveLovers(o); return true;
     }
+
+    /* ---------- The game's own pregnancies ---------- */
+    // The game writes these births itself, so an edit waits in TN_NIVF_GEDITS and is laid over
+    // each child record as the game files it with the nursery (see hookChildren below).
+    var NOT_BABIES = ["EggTrainerCarryTraining", "EggTrainerFauxPreg", "PsychicTentacles", "VenusPitcherSeedCarrier", "VenusPitcherFertilizedSeedCarrier", "CockvinePregnancy"];
+    function gedits() { return jget("TN_NIVF_GEDITS", []); }
+    function saveGedits(a) { jset("TN_NIVF_GEDITS", a.length ? a : undefined); }
+    function handlerOf(type) { return P(function () { return pm().f.findHandler(type); }, null); }
+    function childRace(type) { var h = handlerOf(type); return h && typeof h._pregnancyChildRace === "number" ? h._pregnancyChildRace : undefined; }
+    function isRahnType(type) {
+        if (/^RahnPregnancy/.test(String(type || ""))) return true;
+        var G = window.GLOBAL || {}, r = childRace(type);
+        return typeof G.TYPE_RAHN === "number" && r === G.TYPE_RAHN;
+    }
+    function raceName(rt) { return P(function () { return String(GLOBAL.TYPE_NAMES[rt] || "").toLowerCase(); }, "") || ""; }
+    // Steele's race as the nursery's race number: "half-gryvain" files as gryvain, "kitsune-morph" as kitsune.
+    function pcRaceType() {
+        var G = window.GLOBAL || {}, tries = [];
+        [P(function () { return pc.originalRace; }, ""), P(function () { return pc.race(); }, "")].forEach(function (r) {
+            r = String(r || "").toLowerCase();
+            if (!r) return;
+            tries.push(r, r.replace(/^(half|part|full)[- ]/, ""), r.replace(/^(half|part|full)[- ]/, "").replace(/[- ](morph|taur|kin|folk)$/, ""));
+        });
+        for (var i = 0; i < tries.length; i++) {
+            var nm = "TYPE_" + tries[i].toUpperCase().replace(/[^A-Z]/g, "");
+            if (typeof G[nm] === "number") return G[nm];
+        }
+        return G.TYPE_HUMAN || 0;
+    }
+    // "ZilPregnancy" reads "Zil", "RahnPregnancyBreedwell" reads "Rahn Breedwell".
+    function typeLabel(type) {
+        return String(type).replace(/Pregnancy|Eggnancy|Carrier/g, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim() || "Baby";
+    }
+    function pregSlots(key) {
+        var c = ch(key), out = [];
+        var pd = P(function () { return c.pregnancyData; }, null);
+        if (!pd || !pd.length) return out;
+        for (var i = 0; i < pd.length; i++) {
+            var p = pd[i];
+            var ty = P(function () { return p.pregnancyType; }, "");
+            if (!ty || ty === PTYPE || !(Number(P(function () { return p.pregnancyIncubation; }, 0)) > 0)) continue;
+            out.push({ slot: i, type: ty, n: Math.max(1, Number(P(function () { return p.pregnancyQuantity; }, 1)) || 1) });
+        }
+        return out;
+    }
+    function gEdited(who, slot, type) { return gedits().filter(function (e) { return e.who === who && e.slot === slot && e.type === type; })[0] || null; }
+    function gameEditable() {
+        var L = [], keys = ["PC"].concat(P(function () { return Object.keys(chars).filter(function (k) { return k !== "PC" && chars[k] !== window.pc; }); }, []));
+        keys.forEach(function (k) {
+            pregSlots(k).forEach(function (s) {
+                L.push({ game: true, key: k, slot: s.slot, type: s.type, n: s.n, rahn: isRahnType(s.type), baby: NOT_BABIES.indexOf(s.type) < 0, done: gEdited(k, s.slot, s.type) });
+            });
+        });
+        return L;
+    }
+    function gLabel(e) {
+        var l = (e.key === "PC" ? "Yours" : nameOf(e.key)) + ": " + typeLabel(e.type);
+        return l.length > 22 ? l.slice(0, 21) + "…" : l;
+    }
+    function gCount(e) { var t = typeLabel(e.type).toLowerCase(); return e.n > 1 ? e.n + " " + t + " babies" : t + " baby"; }
+    function lessauEntries() {
+        var out = [];
+        editable().forEach(function (e) {
+            var nm = e.key === "PC" ? "Yours (IVF)" : nameOf(e.key) + " (IVF)";
+            if (e.info.tailor) out.push({ l: nm, fn: null, tip: "Already tailored: " + tailorText(e.info.tailor) });
+            else out.push({ l: nm, fn: function () { editPick(e); }, tip: e.key === "PC" ? "The " + (e.n > 1 ? e.n + " babies" : "baby") + " you’re carrying." : "The " + (e.n > 1 ? e.n + " babies" : "baby") + " " + nameOf(e.key) + " is carrying." });
+        });
+        gameEditable().forEach(function (e) {
+            var l = gLabel(e);
+            if (!e.baby) out.push({ l: l, fn: null, tip: "There’s no baby there for Lessau to edit." });
+            else if (e.rahn) out.push({ l: l, fn: rahnRefuse, tip: "Rahn eggs from Breedwell. The surrogacy contract forbids any change to them." });
+            else if (e.done) out.push({ l: l, fn: null, tip: "Already tailored: " + tailorText(e.done.t) });
+            else out.push({ l: l, fn: function () { editPick(e); }, tip: (e.key === "PC" ? "The " + gCount(e) + " you’re carrying." : "The " + gCount(e) + " " + nameOf(e.key) + " is carrying.") });
+        });
+        return out;
+    }
     function lessauButton(slot) {
         if (!modOn()) return;
-        var L = editable();
-        if (!L.length) addDisabledButton(slot, "Gene Edit", "Gene Editing", "Lessau can edit babies conceived through the nursery’s IVF while they’re on the way. You don’t have any on the way.");
-        else addButton(slot, "Gene Edit", lessauStart, "Gene Editing", "Have Lessau edit the genes of the babies you have on the way through IVF, the way Victor once did for you. " + money(LESSAU_COST) + ".");
+        var any = lessauEntries().some(function (e) { return !!e.fn; });
+        if (!any) addDisabledButton(slot, "Gene Edit", "Gene Editing", "Lessau can edit babies while they’re on the way, yours or a lover’s. Nobody has any on the way that he can edit.");
+        else addButton(slot, "Gene Edit", lessauStart, "Gene Editing", "Have Lessau edit the genes of babies on the way, the way Victor once did for you. " + money(LESSAU_COST) + ". Rahn eggs from Breedwell can’t be changed.");
     }
     function lessauBack() { P(function () { window.drLessauMainMenu(); }); }
     function lessauStart() {
@@ -1492,30 +1629,43 @@
         if (!flags.TN_NIVF_RX_LESSAU) {
             flags.TN_NIVF_RX_LESSAU = 1;
             output(parse(para(
-                "You tell Lessau about the babies you have on the way, and ask whether the head of Steele Tech’s biotech division still takes on a bit of private work.",
+                "You tell Lessau about the babies on the way, and ask whether the head of Steele Tech’s biotech division still takes on a bit of private work.",
                 "The chimera leans back, tail curling around the leg of his chair. " + say("Your father asked me the same thing once, you know. Rewell did most of the work on you, but Victor wanted a second opinion on every single line.") + " A slow, toothy smile. " + say("I don’t need to go anywhere for this. A tailored retroviral payload does the work in utero. I write it here, and it takes a few hours to finish.")
             )));
         } else output(parse(say("Another little one to touch up?") + " Lessau pulls a fresh sequencing slate across his desk."));
+        choiceMenu(lessauEntries(), lessauBack);
+    }
+    // Nest's rule: the Breedwell contract bars any change to rahn pregnancies, colour included.
+    function rahnRefuse() {
+        lessauHeader();
+        output(parse(para(
+            "Lessau runs the scan, then stops with one claw over the slate. " + say("Rahn eggs. Breedwell’s, I take it?") + " He sets the slate down. " + say("I can’t touch these, [pc.name]. TamaniCorp’s surrogacy contract forbids any alteration of their eggs, of any kind. You signed it, and their lawyers are a good deal faster than their slimes.") + " A rumbling sigh. " + say("Not even the colour. That comes from the parents’ gel anyway, and Breedwell wants exactly what it paid for."),
+            "Nothing’s been charged."
+        )));
         clearMenu();
-        var L = editable();
-        L.slice(0, 13).forEach(function (e, i) {
-            var nm = e.key === "PC" ? "Yours" : nameOf(e.key);
-            if (e.info.tailor) addDisabledButton(i, nm, nm, "Already tailored: " + tailorText(e.info.tailor));
-            else addButton(i, nm, function () { editPick(e); }, nm, (e.key === "PC" ? "The " + (e.n > 1 ? e.n + " babies" : "baby") + " you’re carrying." : "The " + (e.n > 1 ? e.n + " babies" : "baby") + " " + nameOf(e.key) + " is carrying."));
-        });
-        addButton(14, "Back", lessauBack);
+        addButton(14, "Back", lessauStart);
     }
     function editPick(e) {
+        if (e.game) {
+            edit = { g: e, key: e.key, t: { sex: "natural", race: "natural" } };
+            tailorMenu({ t: edit.t, mom: e.key, dad: e.key === "PC" ? null : "PC", header: lessauHeader, done: editReview, intro: null,
+                raceOpts: [["Nature", "natural"], ["Yours", "pc"]],
+                closing: "Sex, whether they take your race, eyes, hair and skin. Anything else is too late to touch safely." });
+            return;
+        }
         edit = { key: e.key, t: { sex: "natural", race: "mix" } };
         var inf = e.info || {};
         tailorMenu({ t: edit.t, mom: inf.mom || (e.key === "PC" ? "PC" : e.key), dad: inf.dad || "PC", header: lessauHeader, done: editReview, intro: null,
             closing: "Sex, which side’s race, eyes, hair and skin. Anything else is too late to touch safely." });
     }
+    function editWhose() {
+        if (edit.g) return (edit.key === "PC" ? "your " : nameOf(edit.key) + "’s ") + typeLabel(edit.g.type).toLowerCase() + " babies";
+        return (edit.key === "PC" ? "your" : nameOf(edit.key) + "’s") + " babies";
+    }
     function editReview() {
         lessauHeader();
-        var nm = edit.key === "PC" ? "your" : nameOf(edit.key) + "’s";
         output(parse(para(
-            "Lessau reads the edit back for " + nm + " " + (edit.key === "PC" ? "babies" : "babies") + ":",
+            "Lessau reads the edit back for " + editWhose() + ":",
             "<b>Gene tailoring:</b> " + tailorText(edit.t),
             "<b>Cost:</b> " + money(LESSAU_COST) + "."
         )));
@@ -1525,22 +1675,149 @@
         addButton(1, "Change", function () { tailorMenu(tctx); });
         addButton(14, "Cancel", lessauStart);
     }
+    function saveGameEdit(g, t) {
+        var still = pregSlots(g.key).filter(function (s) { return s.slot === g.slot && s.type === g.type; })[0];
+        if (!still || isRahnType(g.type) || gEdited(g.key, g.slot, g.type)) return false;
+        var a = gedits();
+        a.push({ who: g.key, slot: g.slot, type: g.type, race: childRace(g.type), n: still.n, left: still.n, t: t, ts: now() });
+        saveGedits(a);
+        return true;
+    }
     function editDo() {
         lessauHeader();
-        if (!saveEdit(edit.key, edit.t)) { output("Lessau frowns at his slate. " + say("There’s nothing there to edit anymore.")); next(lessauBack); return; }
+        var ok = edit.g ? saveGameEdit(edit.g, edit.t) : saveEdit(edit.key, edit.t);
+        if (!ok) { output("Lessau frowns at his slate. " + say("There’s nothing there to edit anymore.")); next(lessauBack); return; }
         pay(LESSAU_COST);
         if (edit.key === "PC") output(parse(para(
             "Lessau spends the better part of an hour at his terminal, muttering at the sequence and occasionally swearing at it in a language you don’t recognise. Then he comes around the desk with a slim injector and a surprisingly gentle bedside manner.",
             "There’s a cold pinch just under your navel, and a slow, spreading warmth. " + say("That’s it. They’ll take the edit over the next few days. You won’t feel a thing, and neither will they.") + " He pats your shoulder with one huge paw. " + say("Victor would be insufferable about this, you know.")
+        )));
+        else if (edit.g) output(parse(para(
+            "Lessau spends the better part of an hour at his terminal, then seals the payload into a cold-packed injector and drops it into a courier tube addressed to " + nameOf(edit.key) + ".",
+            say("One shot when it arrives. Painless, and the babies take the edit over a few days.") + " He sits back with a satisfied rumble. " + say("Victor would be insufferable about this, you know.")
         )));
         else output(parse(para(
             "Lessau spends the better part of an hour at his terminal, then seals the payload into a pair of cold-packed injectors and drops them into a courier tube addressed to the Tavros nursery.",
             say((edit.key === "BRIGET" ? "Briget can give herself the shot when it arrives; I’ve no doubt she’s done a thousand." : "The nursery staff will give " + nameOf(edit.key) + " the shot when it arrives.") + " Painless, and the babies take the edit over a few days.") + " He sits back with a satisfied rumble. " + say("Victor would be insufferable about this, you know.")
         )));
         P(function () { processTime(60); });
-        P(function () { AddLogEvent("Dr. Lessau edited the genes of " + (edit.key === "PC" ? "your" : nameOf(edit.key) + "’s") + " IVF babies: " + tailorText(edit.t), "passive"); });
+        P(function () { AddLogEvent("Dr. Lessau edited the genes of " + (edit.g ? editWhose() : (edit.key === "PC" ? "your" : nameOf(edit.key) + "’s") + " IVF babies") + ": " + tailorText(edit.t), "passive"); });
         next(lessauBack);
     }
+
+    /* ---------- Births: laying a game pregnancy's edit over its children ---------- */
+    // An edit applies once its pregnancy has ended. Children of the pregnancy's own race match it
+    // for up to 30 days (eggs can hatch later); any child within a day matches if it's the only edit.
+    var GEDIT_RACE_KEEP = 30 * DAY, GEDIT_ANY = DAY;
+    function gEnded(e) {
+        var c = ch(e.who);
+        if (!c) return true;
+        var p = P(function () { return c.pregnancyData[e.slot]; }, null);
+        return !p || p.pregnancyType !== e.type || !(Number(p.pregnancyIncubation) > 0);
+    }
+    function gTick() {
+        var a = gedits(); if (!a.length) return;
+        var t = now(), changed = false;
+        a = a.filter(function (e) {
+            if (e.end === undefined) { if (gEnded(e)) { e.end = t; changed = true; } return true; }
+            if (t - e.end > GEDIT_RACE_KEEP) { changed = true; dbg("gene edit for " + e.who + " expired unused."); return false; }
+            return true;
+        });
+        if (changed) saveGedits(a);
+    }
+    function sexList(c, n) {
+        var L = [];
+        var add = function (k, v) { for (var i = 0; i < (Number(P(function () { return c[k]; }, 0)) || 0); i++) L.push(v); };
+        add("NumFemale", "f"); add("NumMale", "m"); add("NumIntersex", "h"); add("NumNeuter", "n");
+        while (L.length < n) L.push(rnd(2) === 0 ? "f" : "m");
+        return L.slice(0, n);
+    }
+    function setSex(c, sx) {
+        var g = { f: 0, m: 0, h: 0, n: 0 };
+        sx.forEach(function (s) { g[s]++; });
+        c.NumFemale = g.f; c.NumMale = g.m; c.NumIntersex = g.h; c.NumNeuter = g.n;
+    }
+    function editChild(c, e) {
+        var t = e.t || {};
+        var q = Math.max(1, Number(P(function () { return c.Quantity; }, 1)) || 1);
+        var sx = sexList(c, q);
+        if (t.sex && t.sex !== "natural") sx = sx.map(function (s, i) { return t.sex === "girls" ? "f" : t.sex === "boys" ? "m" : t.sex === "herms" ? "h" : i % 2 === 0 ? "f" : "m"; });
+        var rt = t.race === "pc" ? pcRaceType() : c.RaceType;
+        var mom = ch(e.who), dad = e.who === "PC" ? null : window.pc;
+        var colors = !!(t.eyes || t.hair || t.skin);
+        var hasCols = P(function () { return "eyeColor" in c; }, false);
+        var uc = gameModule(7417);
+        if (!colors || hasCols || !uc || typeof uc.I !== "function") {
+            setSex(c, sx);
+            c.RaceType = rt;
+            if (t.race === "pc" && hasCols) c.originalRace = raceOf("PC");
+            if (hasCols) { if (t.eyes) c.eyeColor = t.eyes; if (t.hair) c.hairColor = t.hair; if (t.skin) c.skinTone = t.skin; }
+            return [c];
+        }
+        // A plain child record has no colours, so each baby gets a record of its own, as this mod's IVF babies do.
+        var out = [];
+        // Steele's own: the other parent is whoever sired them, known only by the pregnancy ("Zil").
+        var parent = e.who === "PC" ? typeLabel(e.type) : nameOf(e.who);
+        var orig = t.race === "pc" ? raceOf("PC") : e.who === "PC" ? typeLabel(e.type).toLowerCase() : raceOf(e.who);
+        sx.forEach(function (s) {
+            var k = new uc.I();
+            k.RaceType = rt;
+            setSex(k, [s]);
+            k.UniqueParent = parent;
+            k.originalRace = orig;
+            k.skinTone = t.skin || pick(P(function () { return mom.skinTone; }), P(function () { return dad.skinTone; }), "pale");
+            k.eyeColor = t.eyes || pick(P(function () { return mom.eyeColor; }), P(function () { return dad.eyeColor; }), "brown");
+            k.hairColor = t.hair || pick(P(function () { return mom.hairColor; }), P(function () { return dad.hairColor; }), "brown");
+            k.lipColor = pick(P(function () { return mom.lipColor; }), P(function () { return dad.lipColor; }), "pink");
+            k.nippleColor = pick(P(function () { return mom.nippleColor; }), P(function () { return dad.nippleColor; }), "pink");
+            var fur = pick(P(function () { return mom.furColor; }), P(function () { return dad.furColor; }), "NOT SET");
+            k.furColor = okColor(fur) ? fur : "NOT SET";
+            k.MaturationRate = P(function () { return c.MaturationRate; }, 1) || 1;
+            k.BornTimestamp = P(function () { return c.BornTimestamp; }, now());
+            out.push(k);
+        });
+        return out;
+    }
+    function applyGedit(c) {
+        var a = gedits(); if (!a.length) return null;
+        if (P(function () { return c.RaceType === (window.GLOBAL || {}).TYPE_RAHN; }, false)) return null; // never a rahn
+        var t = now(), rt = P(function () { return c.RaceType; }, undefined);
+        var cand = a.filter(function (e) { return e.end !== undefined || gEnded(e); });
+        if (!cand.length) return null;
+        var e = cand.filter(function (x) { return x.race === rt; })[0];
+        if (!e && cand.length === 1 && t - (cand[0].end === undefined ? t : cand[0].end) <= GEDIT_ANY) e = cand[0];
+        if (!e) return null;
+        var q = Math.max(1, Number(P(function () { return c.Quantity; }, 1)) || 1);
+        e.left = (e.left || e.n || 1) - q;
+        if (e.end === undefined) e.end = t;
+        if (e.left <= 0) a.splice(a.indexOf(e), 1);
+        saveGedits(a);
+        dbg("gene edit applied to " + q + " baby(ies) from " + e.who + "’s " + e.type + ".");
+        return editChild(c, e);
+    }
+    function hookChildren() {
+        var cm = gameModule(36956), k = cm && cm.kd;
+        if (!k || typeof k.addChild !== "function" || k.addChild[MARK]) return;
+        var orig = k.addChild;
+        var w = function (c) {
+            if (inAddKids || !on()) return orig.apply(this, arguments);
+            var out = null;
+            try { out = applyGedit(c); } catch (err) { dbg("gene edit failed: " + err); }
+            if (!out) return orig.apply(this, arguments);
+            var self = this, r;
+            out.forEach(function (x) { r = orig.call(self, x); });
+            return r;
+        };
+        w[MARK] = true;
+        k.addChild = w;
+    }
+
+    /* ---------- Breedwell induction (Nest's ask): the rahn egg clause ---------- */
+    window.tnNIVFRahnClause = function (who) {
+        if (!modOn()) return;
+        if (who === "dohrahn") output("\n\n<i>“Oh, and one rule in the contract you can’t wriggle out of: no changes to the eggs. No gene editing, no tailoring, nothing, not even their colour. Those come from the parents’ gel, and TamaniCorp wants exactly what it paid for.”</i>");
+        else output("\n\n<i>“Oh! And one teensy, tiny thing before you sign, wobbleful Steele.”</i> Quaelle taps a glowing line near the bottom of the contract. <i>“No changes to the eggs, of any kind. No gene editing, no tailoring, no little touch-ups at a clinic. Not even their colour! That comes from the rahn parents’ gel, you see, and TamaniCorp wants their babies just exactly as they were made. It’s all in the clause.”</i>");
+    };
 
     /* ---------- Lab staff: Tika and Zero Plus ---------- */
     // Hire them off your crew to work in the Bio-Sciences lab. Nothing in the game's own state
@@ -1751,20 +2028,29 @@
             pcImplant: pcImplant, pcPregnant: pcPregnant, pcProgress: pcProgress, pcAdvance: pcAdvance, pcEnd: pcEnd, pcInfo: pcInfo,
             lovers: lovers, loverConceive: loverConceive, loverTick: loverTick, addKids: addKids, hookRooms: hookRooms, hookBianca: hookBianca,
             ensureHandler: ensureHandler, pageHtml: pageHtml, staffMenu: staffMenu, hireScene: hireScene, sendBack: sendBack, hired: hired, realCrew: realCrew, openShop: openShop, healScene: healScene, hookStaff: hookStaff, isHarvestLover: isHarvestLover, harvestAsk: harvestAsk, curCrew: function () { return curCrew; }, doc: function () { return doc; }, birthScene: birthScene, freeLoverWombs: freeLoverWombs, cockLovers: cockLovers, room: room,
-            isSly: isSly, incubator: incubator, incubate: incubate, incubTick: incubTick, incubatorMenu: incubatorMenu, harvestEggs: harvestEggs, embryoCarrier: embryoCarrier, fresh: fresh, entryLabel: entryLabel, pcBirth: pcBirth
-        }
+            lessauEntries: lessauEntries, gameEditable: gameEditable, gedits: gedits, gTick: gTick, hookChildren: hookChildren, isRahnType: isRahnType, editPick: editPick, editDo: editDo, edit: function () { return edit; }, lessauStart: lessauStart,
+            isSly: isSly, incubator: incubator, incubate: incubate, incubTick: incubTick, incubatorMenu: incubatorMenu, harvestEggs: harvestEggs, embryoCarrier: embryoCarrier, fresh: fresh, entryLabel: entryLabel, pcBirth: pcBirth,
+            isClone: isClone, cloneSex: cloneSex, cloneBirthScene: cloneBirthScene, lastClones: function () { return lastClones; }, pcSlotFree: pcSlotFree
+        },
+        // For TN_SelfClone: Steele's own egg and seed, conceived during self-sex.
+        selfConceive: function (n) {
+            if (!on() || pcPregnant()) return false;
+            return pcImplant(n || 1, { mom: "PC", dad: "PC", carrier: "PC", how: "self", sex: cloneSex() });
+        },
+        pcCanCarry: function () { return pcSlotFree() >= 0; }
     };
 
     var tries = 0;
     function boot() {
-        P(hookRooms); P(hookBianca); P(hookStaff); P(hookHarvestMenus); P(ensureHandler);
+        P(hookRooms); P(hookBianca); P(hookStaff); P(hookHarvestMenus); P(ensureHandler); P(hookChildren);
         if (!register() && tries++ < 120) setTimeout(boot, 500);
     }
     boot();
     setInterval(function () {
         P(hookRooms); P(hookBianca); P(hookStaff); P(hookHarvestMenus);
         if (!handler) P(ensureHandler);
-        if (on()) { P(loverTick); P(incubTick); }
+        P(hookChildren);
+        if (on()) { P(loverTick); P(incubTick); P(gTick); }
     }, 1000);
     dbg("loaded");
 })();
