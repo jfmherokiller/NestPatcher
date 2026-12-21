@@ -2,8 +2,8 @@
 
 Five small library mods that hold machinery several content mods need: game hooks as events,
 save-safe items with a vendor catalog, body transformation, a mind meter with an inner voice, and
-settings-page rows. They were split out of Character Presets, which is their first user. A library
-has no menu entry and no settings of its own and does nothing until a mod uses it.
+settings-page rows. A library has no menu entry and no settings of its own and does nothing until
+a mod uses it; every name, flag, text and item it works with is passed in by the mod using it.
 
 Load them before the mods that use them, in this order (`enabled.txt`):
 
@@ -14,7 +14,7 @@ TN_MenuKit_v3.3.js
 TN_Items_v3.3.js
 TN_BodyTF_v3.3.js
 TN_Mind_v3.3.js
-TN_CharacterPresets_v3.3.js
+<your mod>.js
 ```
 
 Every library guards against loading twice and has `version: "3.3"`. BodyTF, Items and Mind use
@@ -59,11 +59,11 @@ tnEvents.on("combatWin", function () { output("\n\nNice shot."); }, { owner: "My
 tnEvents.on("sleep", function () { tnEvents.queueWake("You dream of the sea."); });
 ```
 
-**Hooks (.mod, 11 blocks, same needles as the old TN_CharacterPresets_v3.3.mod):** Appearance
+**Hooks (.mod, 11 blocks):** Appearance
 after the face paragraph; Jade's Buy list and menu (Tavros); combat start (round 1), victory,
 both defeat paths; start of `sleepHeal()`; start of `mainGameMenu()`; flight arrival; start of
 `ui.addButton`. **Flags:** `TN_EVENTS_WAKE`, `TN_EVENTS_LAST_SLEEP`. **Used by:** TN_Items,
-TN_BodyTF, TN_Mind, TN_CharacterPresets.
+TN_BodyTF, TN_Mind.
 
 ## TN_MenuKit (`TN_MenuKit_v3.3.js`, `window.tnMenuKit`)
 
@@ -86,7 +86,6 @@ onBind: function (root) { tnMenuKit.bind(root, { on: function (checked) { flags.
 ```
 
 **Flags/hooks:** none. Checkbox colours are `!important` (the desktop menu styles inputs by ID).
-**Used by:** TN_CharacterPresets.
 
 ## TN_Items (`TN_Items_v3.3.js`, `window.tnItems`)
 
@@ -104,7 +103,8 @@ onBind: function (root) { tnMenuKit.bind(root, { on: function (checked) { flags.
   `locked` returning true makes the worn item non-removable.
 - Both return the class, or `null` while the game isn't ready: retry on a timer until it
   works. A class already registered under `className` is reused, never replaced.
-- Catalog: `catalog.vendor("jade", {caption, tip, intro(hasAny), onShow(), shopkeeper()})`, then
+- Catalog: `catalog.vendor("jade", {caption, tip, intro(hasAny), onShow(), shopkeeper()})` (vendor
+  ids with a hook: `"jade"`, Tavros), then
   `catalog.add({vendor, series, id, name, level, stock() -> [classes], tooltip, priceLine,
   visible()})`. The vendor's reserved button (`vendorMenu`) opens series -> entry -> `showShop`
   with the entry's stock; entries above the player's level or not `visible()` are hidden.
@@ -117,8 +117,7 @@ var C = tnItems.defineConsumable({ className: "TnMyPill", shortName: "MyPill", l
     use: function (pc) { output("You feel blue."); return true; } });
 ```
 
-**Flags:** none. **Hooks:** `vendorMenu`, `shopList` via tnEvents. **Used by:** TN_CharacterPresets
-(classes `TnPreset_<id>`, `TnImprint_<id>`, `TnOutfit_<id>_<key>`, Jade's Look-Alikes catalog).
+**Flags:** none. **Hooks:** `vendorMenu`, `shopList` via tnEvents.
 
 ## TN_BodyTF (`TN_BodyTF_v3.3.js`, `window.tnBodyTF`)
 
@@ -146,12 +145,12 @@ output(r.messages.join("\n\n"));
 
 **Flags:** caller-named (defaults `TN_BODYTF_SNAPSHOT_<owner>`, `TN_BODYTF_MARKINGS_<owner>`).
 **Hooks:** `appearance` (priority 10, the markings line for every owner whose `active()` is
-true). **Used by:** TN_CharacterPresets (owner `presets`, flags `TN_PRESET_SNAPSHOT`,
-`TN_PRESET_MARKINGS`).
+true).
 
 ## TN_Mind (`TN_Mind_v3.3.js`, `window.tnMind`)
 
-**Purpose:** the machinery for minds that grow on Steele (`special_ideas/shared/meters.md`).
+**Purpose:** the machinery for a second mind growing in Steele's head (a parasite, an implant, an
+imprint, a curse): a meter, a voice that comments, choice locks and end states.
 
 **API:**
 
@@ -177,6 +176,4 @@ m.add(5);
 var text = m.milestone({ 25: "Something stirs.", 50: "It speaks now." });
 ```
 
-**Flags:** caller-named. **Hooks:** `button` via tnEvents (minds with `locks`). **Used by:**
-TN_CharacterPresets (mind `presets`: `TN_PRESET_DOM`, `TN_PRESET_MILESTONE`,
-`TN_PRESET_PUSH_DAY`, `TN_IMPRINT_STATS`).
+**Flags:** caller-named. **Hooks:** `button` via tnEvents (minds with `locks`).

@@ -1,8 +1,8 @@
 # TN Events (Modv3.3, checked against 0.9.169)
 # Shared game hooks for TN_Events_v3.3.js (window.tnEvents). Library mods (TN_BodyTF, TN_Items,
-# TN_Mind) and content mods (TN_CharacterPresets) listen to these events instead of patching the
-# game themselves. Every hook checks that the .js is loaded ("function"==typeof window.tnEvents...),
-# so without it the game runs unchanged. Same needles as the old TN_CharacterPresets_v3.3.mod.
+# TN_Mind) and content mods listen to these events instead of patching the same spots of the game
+# themselves (two mods patching one needle make the second one miss). Every hook checks that the
+# .js is loaded ("function"==typeof window.tnEvents...), so without it the game runs unchanged.
 #  1. Appearance: text after the face paragraph          -> tnEventsAppearance(creature, isPc)
 #  2. Jade's Buy list (Tavros)                           -> tnEventsShopList("jade", list)
 #  3. Jade's menu: one reserved slot next to Buy         -> tnEventsVendorMenu("jade", slot, back)

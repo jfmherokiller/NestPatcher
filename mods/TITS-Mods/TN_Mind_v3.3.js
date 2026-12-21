@@ -2,8 +2,6 @@
    Reusable "mind" machinery: a per-save meter, an inner voice that comments in italic asides,
    choice locks and end states (warning scene, final form, takeover bad end). Library: no menu
    entry, no settings; the owning mod decides when each piece runs and keeps its own flags.
-   Shape follows special_ideas/shared/meters.md (value in a flag, add/set, tiers, hint, ending
-   with a warn step).
 
    API (window.tnMind):
      meter({flag, min 0, max 100, milestoneFlag, tiers [{at, name}], hints [[at, text], ...]})
