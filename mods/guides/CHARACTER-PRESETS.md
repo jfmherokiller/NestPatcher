@@ -1,8 +1,8 @@
 # Character Presets (Modv3.3)
 
 `TN_CharacterPresets_v3.3.js` adds **look-alike vials**: each one reshapes Steele's body, a few
-parts at a time, toward a character's look. You stay Steele; it's a very good costume. The first
-preset is **Fox McCloud**. Use both files: `TN_CharacterPresets_v3.3.js` (vials, outfit, voice,
+parts at a time, toward a character's look. You stay Steele; it's a very good costume. There are
+**34 characters** (list below). Use both files: `TN_CharacterPresets_v3.3.js` (vials, outfit, voice,
 menu) and `TN_CharacterPresets_v3.3.mod` (the game hooks). Without the `.mod`, the vials, outfit
 and menu still work, but Jade doesn't sell them, Appearance shows no markings, the voice only
 speaks on vials, and the mind layer does nothing.
@@ -11,15 +11,33 @@ Every layer past the body is optional and can be turned off or undone.
 
 ## Getting the vial and the outfit
 
-- **Jade's shop** (Tavros, the furry-splice shop) sells the Fox McCloud vial, the **Fox McCloud
-  VR program**, the **pilot's flight jacket** and the **pilot's scarf and headset** once you're
-  level 4 (the same level she starts selling Foxfire).
-- For testing: **TN Mod Settings** (desktop) or **Android Mods** > **Character Presets** >
-  **Get Fox McCloud vial** / **Get Fox McCloud VR program** / **Get Fox McCloud outfit**.
+- **Jade's shop** (Tavros, the furry-splice shop) has a **Look-Alikes** button next to Buy. It opens
+  her catalog: pick a series, then a character, and a small shop opens with that character's
+  **vial**, **VR program** and two **outfit pieces**. Characters unlock by your level (4 to 8,
+  bigger and stranger forms later; see the list). Her normal Buy list stays as it was.
+- For testing: **TN Mod Settings** (desktop) or **Android Mods** > **Character Presets** > pick the
+  character under **Testing**, then **Get vial** / **Get VR program** / **Get outfit**.
+
+## The characters
+
+| Series | Characters (Jade level) |
+|---|---|
+| Star Fox | Fox McCloud (4), Krystal (4), Falco (4), Peppy (4), Slippy (4), Wolf O'Donnell (6), Leon (6), Andross (7) |
+| Game Icons | Bowser (7), King Dedede (5), King K. Rool (6), Wario (5), Tails (5), Ganon, beast form (8) |
+| Zootopia | Clawhauser (5), Nick Wilde (5), Chief Bogo (6), Mayor Lionheart (7) |
+| Brawlers | Rocksteady (6), Bebop (6), Tiny Tiger (6), Tai Lung (7) |
+| Digimon | Guilmon (4), Growlmon (7), Renamon (5), WereGarurumon (7), WarGreymon (8), Leomon (6), Gaomon (4) |
+| Pokémon | Dragonite (7), Charizard (7), Goodra (5) |
+| Monsters and Spirits | Godzilla (8), Kurama (7) |
+
+Every character has its own vial text for each body part, its own outfit, its own voice (with
+lines for fights, sleep and flights), mind-layer milestones, a final form with its own perk and a
+takeover ending. Fox McCloud is used as the example below; the others work the same way.
 
 ## The body
 
-Use the vial (**FoxLook**) from your inventory. Each one makes up to **3 changes**, in this order:
+Use the vial from your inventory. Each one makes up to **3 changes**, in the character's own order.
+Fox McCloud's (**FoxLook**):
 
 1. fox ears, one long bushy fox tail, fur
 2. orange fur, a fox muzzle, green fox eyes
@@ -30,7 +48,10 @@ Use the vial (**FoxLook**) from your inventory. Each one makes up to **3 changes
 6. each cock becomes a fox cock (sheath, tapered red shaft, knot), one per change
 7. each pussy becomes a fox pussy, one per change
 
-A plain human takes about five vials. Once everything matches, the vial does nothing more.
+A plain human takes about five vials (five to ten for the others, more for very different or very
+big bodies). Once everything matches, the vial does nothing more. Depending on the character, vials
+can also change **scales** and scale color, **skin tone**, **hair length**, **wings**, **horns**,
+**antennae**, a **beard** and the **tongue**; Revert Body restores those too.
 
 - **The game's own TF locks still apply.** Anything the game blocks (tail, skin, fur color,
   eyes, legs, height, tone, thickness, synthetic or goo genitals) is skipped.
@@ -40,11 +61,13 @@ A plain human takes about five vials. Once everything matches, the vial does not
 - **Revert Body** (mod menu) restores everything the vials changed, genitals and build included,
   to how it was before the first vial.
 
-**Markings:** the game has no two-tone fur, so the mod keeps them. **Appearance** adds a line
-after your face, e.g. *"Your orange fur gives way to white on your muzzle, your chest and the tip
-of your tail."* (only while you have fur).
+**Markings:** the game has no two-tone fur or scales, so the mod keeps them. **Appearance** adds a
+line after your face, e.g. *"Your orange fur gives way to white on your muzzle, your chest and the
+tip of your tail."* (while you have fur or scales).
 
 ## The outfit
+
+Each character has an armor piece and an accessory. Fox McCloud's:
 
 - **Pilot's flight jacket** (armor): defense 5, evasion 4, sexiness 2, crit 1, resolve 1.
 - **Pilot's scarf and headset** (accessory): evasion 2, crit 2, sexiness 1, +10% freezing
@@ -55,8 +78,8 @@ them, below).
 
 ## The voice (optional)
 
-When the look is complete, the vial offers the character's **voice**: a calm pilot at the back of
-Steele's head. Pick **Let It Stay** or **Let It Fade**.
+When the look is complete, the vial offers the character's **voice** at the back of Steele's head
+(Fox McCloud: a calm pilot; every character talks in its own way). Pick **Let It Stay** or **Let It Fade**.
 
 With the voice on it comments, as an *italic aside*, when you drink a vial, start a fight, win or
 lose one, sleep and fly somewhere. **Voice chatter** (mod menu: Off / Rare / Some / Often) sets
@@ -106,11 +129,12 @@ normal game screen (this also works when someone shares your bed).
 **End state** (mod menu):
 
 - **Voice only** (default): nothing more happens at 100.
-- **Final form**: you *become* Fox McCloud and play goes on. You gain the **Imprinted** perk,
-  +2 Reflexes and +2 Aim, your personality moves toward Nice, the voice merges into you, and
+- **Final form**: you *become* the character and play goes on. You gain the **Imprinted** perk
+  with two stat bonuses that fit the character (Fox McCloud: +2 Reflexes, +2 Aim), your
+  personality moves toward the character's leaning (Fox: Nice), the voice merges into you, and
   cruel choices and the outfit stay locked. From here on the text treats you as the character.
   **Undo the Imprint** in the mod menu reverses it exactly.
-- **Takeover bad end**: the pilot takes over for good, told from his side; GAME OVER.
+- **Takeover bad end**: the character takes over for good, told from their side; GAME OVER.
 
 **Warn me first** (on by default) shows one last scene before either ending: **Hold On** (back to
 85, no warning next time), **Purge** (the voice and meter are gone) or **Let Go**.
@@ -125,14 +149,19 @@ Outfit pieces stay ordinary gear.
 ## For modders
 
 - A preset is data (`PRESETS` in the `.js`): `parts` (game constants like `TYPE_VULPINE`,
-  `FLAG_FURRED`; extra parts `markings`, `build` with ranges, `cock`, `vagina`), `text` (one
+  `FLAG_FURRED`; extra parts `markings`, `build` with `[min,max]` ranges for `tallness`/`tone`/
+  `thickness`, `scales {color}`, `skin {type, tone}`, `hair {color, length}`, `wings {type, count}`,
+  `horns {count, length, type}`, `antennae {type}`, `beard {length, style}`, `tongue {type}`,
+  `cock`, `vagina`), `text` (one
   function per part, optional), `item`, `outfit` (pieces with slot and stats), `shop`
   (`{jade: {level}}`), `voice` (lines per trigger, plain or `{low, high, final}`; `locks`),
   `milestones`, night texts, `final` and `takeover`. A new character is a new entry; classes are
   `TnPreset_<id>`, `TnImprint_<id>` (VR, from the preset's `vr` data) and `TnOutfit_<id>_<key>`.
   The rule for all imprints lives in `assertBody()` (texts: `assertText`, voice lines `vr` and
   `assert`).
-- `.mod` hooks call `window.tnPresetMarkings(creature)`, `tnPresetShop(shopId, list)`,
+- `.mod` hooks call `window.tnPresetMarkings(creature)`, `tnPresetJade(slot, back)` (the
+  Look-Alikes button; series come from `CATALOG`, new presets land under "Other"),
+  `tnPresetShop(shopId, list)` (Buy list; skipped for Jade when the catalog button is there),
   `tnPresetEvent(trigger, outFn)` (combatStart/combatWin/combatLoss/fly), `tnPresetSleep()`
   (start of `sleepHeal()`), `tnPresetWake()` (start of `mainGameMenu()`) and
   `tnPresetLock(slot, caption, fn)` (start of `ui.addButton`).

@@ -2,7 +2,9 @@
 # Hooks for TN_CharacterPresets_v3.3.js. Every hook checks that the .js is loaded
 # ("function"==typeof window.tnPreset...), so without it the game runs unchanged.
 #  1. Appearance: one line after the face paragraph (fur markings, the voice, final form).
-#  2. Jade's shop on Tavros: sells each preset's vial and outfit (from the preset's level).
+#  2. Jade's shop on Tavros: a Look-Alikes button next to Buy opens the preset catalog
+#     (series -> character -> that character's vial, VR program and outfit). The Buy-list hook
+#     only fills in when the catalog button isn't there.
 #  3. Combat start (round 1, after the intro), victory and defeat: the voice may comment.
 #  4. Sleep: start of sleepHeal() (every sleep path, crew sleep-withs too) runs the mind layer's
 #     night (meter, night shifts); mainGameMenu() then shows what happened as a wake-up scene
@@ -20,6 +22,11 @@ Rep [content_tavros.js]:
 pc.level>=4&&t.push(@@ff@@.B);zhengCoordinatesUnlocked()
 W:
 pc.level>=4&&t.push(@@ff@@.B);"function"==typeof window.tnPresetShop&&window.tnPresetShop("jade",t);zhengCoordinatesUnlocked()
+
+Rep [content_tavros.js]:
+"Buy","Buy some animal-themed transformation items."),addButton(t++,"Talk"
+W:
+"Buy","Buy some animal-themed transformation items."),"function"==typeof window.tnPresetJade&&window.tnPresetJade(t++,e),addButton(t++,"Talk"
 
 Rep [main.js]:
 this.combatIntro&&combatOutput(this.combatIntro)),
