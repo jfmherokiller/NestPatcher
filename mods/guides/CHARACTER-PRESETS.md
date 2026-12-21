@@ -2,10 +2,28 @@
 
 `TN_CharacterPresets_v3.3.js` adds **look-alike vials**: each one reshapes Steele's body, a few
 parts at a time, toward a character's look. You stay Steele; it's a very good costume. There are
-**34 characters** (list below). Use both files: `TN_CharacterPresets_v3.3.js` (vials, outfit, voice,
-menu) and `TN_CharacterPresets_v3.3.mod` (the game hooks). Without the `.mod`, the vials, outfit
-and menu still work, but Jade doesn't sell them, Appearance shows no markings, the voice only
-speaks on vials, and the mind layer does nothing.
+**34 characters** (list below).
+
+**Install:** Character Presets now runs on five library mods (see [MOD-LIBRARIES.md](MOD-LIBRARIES.md)).
+Put all of these in the mods folder and list them in `enabled.txt` in this order, the libraries
+before Character Presets:
+
+```
+TN_Events_v3.3.mod
+TN_Events_v3.3.js
+TN_MenuKit_v3.3.js
+TN_Items_v3.3.js
+TN_BodyTF_v3.3.js
+TN_Mind_v3.3.js
+TN_CharacterPresets_v3.3.js
+```
+
+`TN_CharacterPresets_v3.3.mod` is gone: its game hooks moved to `TN_Events_v3.3.mod`. Delete the
+old file and its `enabled.txt` line when you update. If a library is missing, the mod's menu entry
+names the missing file and nothing else in the mod runs. Without `TN_Events_v3.3.mod` (the hooks),
+the vials, outfit and menu still work, but Jade doesn't sell them, Appearance shows no markings,
+the voice only speaks on vials, and the mind layer does nothing. Saves keep working across the
+update: the item classes and `TN_PRESET_*` flags are unchanged.
 
 Every layer past the body is optional and can be turned off or undone.
 
@@ -152,23 +170,40 @@ Outfit pieces stay ordinary gear.
   `FLAG_FURRED`; extra parts `markings`, `build` with `[min,max]` ranges for `tallness`/`tone`/
   `thickness`, `scales {color}`, `skin {type, tone}`, `hair {color, length}`, `wings {type, count}`,
   `horns {count, length, type}`, `antennae {type}`, `beard {length, style}`, `tongue {type}`,
-  `cock`, `vagina`), `text` (one
-  function per part, optional), `item`, `outfit` (pieces with slot and stats), `shop`
-  (`{jade: {level}}`), `voice` (lines per trigger, plain or `{low, high, final}`; `locks`),
-  `milestones`, night texts, `final` and `takeover`. A new character is a new entry; classes are
-  `TnPreset_<id>`, `TnImprint_<id>` (VR, from the preset's `vr` data) and `TnOutfit_<id>_<key>`.
-  The rule for all imprints lives in `assertBody()` (texts: `assertText`, voice lines `vr` and
-  `assert`).
-- `.mod` hooks call `window.tnPresetMarkings(creature)`, `tnPresetJade(slot, back)` (the
-  Look-Alikes button; series come from `CATALOG`, new presets land under "Other"),
-  `tnPresetShop(shopId, list)` (Buy list; skipped for Jade when the catalog button is there),
-  `tnPresetEvent(trigger, outFn)` (combatStart/combatWin/combatLoss/fly), `tnPresetSleep()`
-  (start of `sleepHeal()`), `tnPresetWake()` (start of `mainGameMenu()`) and
-  `tnPresetLock(slot, caption, fn)` (start of `ui.addButton`).
+  `cock`, `vagina`), `text` (one function per part, optional), `item`, `outfit` (pieces with slot
+  and stats), `shop` (`{jade: {level}}`), `voice` (lines per trigger, plain or `{low, high,
+  final}`; `locks`), `milestones`, night texts, `final` and `takeover`. A new character is a new
+  entry; classes are `TnPreset_<id>`, `TnImprint_<id>` (VR, from the preset's `vr` data) and
+  `TnOutfit_<id>_<key>`. The rule for all imprints lives in `assertBody()` (texts: `assertText`,
+  voice lines `vr` and `assert`). Series for Jade's catalog come from `CATALOG`; new presets land
+  under "Other".
+- What lives where ([MOD-LIBRARIES.md](MOD-LIBRARIES.md) has each API):
+  - **TN_BodyTF** runs the parts: `tnBodyTF.step(pc, preset, max, "presets")` with the preset's
+    `text` functions as the prose, snapshot/revert and markings under owner `presets`
+    (`TN_PRESET_SNAPSHOT`, `TN_PRESET_MARKINGS`), and the markings line in Appearance.
+  - **TN_Mind** holds the meter (`TN_PRESET_DOM`, milestones in `TN_PRESET_MILESTONE`, Push Back
+    in `TN_PRESET_PUSH_DAY`), the voice staging and chatter, the choice locks and the end-state
+    screens (warning, final form with `TN_IMPRINT_STATS`, takeover). Presets registers its one
+    active imprint as mind `presets`.
+  - **TN_Items** defines the vial, VR and outfit classes (same names as before) and renders Jade's
+    Look-Alikes catalog from the entries Presets adds.
+  - **TN_Events** delivers the game hooks: Presets listens to `appearance` (voice/final-form line,
+    after the markings), `combatStart`/`combatWin`/`combatLoss`/`fly` (voice), `sleep` (the
+    night: meter, body follows the mind, night shifts; text goes to `tnEvents.queueWake`) and
+    `wake` (starts a pending end state from `TN_PRESET_END`). Locks come through `button`, the
+    catalog through `vendorMenu`/`shopList`.
+  - **TN_MenuKit** builds the settings page.
+  - Presets itself keeps the data, drinking a vial, the VR program, offering the voice, the
+    night logic and the menu.
 - Flags: `TN_PRESET`, `TN_PRESET_DOSES`, `TN_PRESET_SNAPSHOT`, `TN_PRESET_MARKINGS`,
   `TN_PRESET_VOICE`, `TN_PRESET_VOICE_OFFERED`, `TN_PRESET_RATE`, `TN_PRESET_MIND`,
   `TN_PRESET_NIGHT`, `TN_PRESET_LOCKS`, `TN_PRESET_CAP`, `TN_PRESET_WARN`, `TN_PRESET_DOM`,
-  `TN_PRESET_MILESTONE`, `TN_PRESET_WARNED`, `TN_PRESET_PUSH_DAY`, `TN_PRESET_LAST_SLEEP`,
-  `TN_PRESET_WAKE`, `TN_PRESET_END`, `TN_PRESET_ASSERT` (0 = body doesn't follow the mind), `TN_IMPRINT_FINAL`, `TN_IMPRINT_STATS`.
+  `TN_PRESET_MILESTONE`, `TN_PRESET_WARNED`, `TN_PRESET_PUSH_DAY`, `TN_PRESET_END`,
+  `TN_PRESET_ASSERT` (0 = body doesn't follow the mind), `TN_IMPRINT_FINAL`, `TN_IMPRINT_STATS`.
+  The night dedupe and wake-up text moved to TN_Events (`TN_EVENTS_LAST_SLEEP`,
+  `TN_EVENTS_WAKE`); a `TN_PRESET_WAKE` left in an older save is still shown once.
 - Console: `tnPresets._give(id)`, `_giveVR(id)`, `_giveOutfit(id)`, `_drink(id)`, `_revert()`, `_dom(n)`,
-  `_final(id)`, `_undoFinal()`, `_takeover(id)`.
+  `_final(id)`, `_undoFinal()`, `_takeover(id)`; `tnPresets.ready` / `tnPresets.missing` show
+  whether the libraries were found.
+- Offline test: `node tests/test_mod_libraries.js` (loads the libraries and this mod into a
+  stubbed game, checks all 34 presets and parity with the pre-split engine).
