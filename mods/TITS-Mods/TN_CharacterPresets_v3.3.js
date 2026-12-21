@@ -1,29 +1,36 @@
 /* TN Character Presets for Trials in Tainted Space (Modv3.3, checked against 0.9.169).
-   One data-driven engine for "look-alike" transformatives. A preset is data: body-part targets,
-   item text, outfit pieces, shop entries, a voice card and end-state text. Every preset gets its
-   own vial (TnPreset_<id>) and outfit items (TnOutfit_<id>_<key>). First preset: Fox McCloud.
+   Data-driven "look-alike" transformatives. A preset is data: body-part targets, item text,
+   outfit pieces, shop entries, a voice card and end-state text. Every preset gets its own vial
+   (TnPreset_<id>), VR program (TnImprint_<id>) and outfit items (TnOutfit_<id>_<key>).
+
+   The reusable machinery lives in five library mods, loaded before this file (enabled.txt):
+     TN_Events_v3.3.mod + .js  game hooks (Appearance, Jade's shop, combat, sleep/wake, flying,
+                               buttons) as events: window.tnEvents
+     TN_MenuKit_v3.3.js        settings-page rows and CSS: window.tnMenuKit
+     TN_Items_v3.3.js          save-safe item classes and Jade's catalog flow: window.tnItems
+     TN_BodyTF_v3.3.js         body-part steps, snapshot/revert, markings: window.tnBodyTF
+     TN_Mind_v3.3.js           meter, inner voice, choice locks, end states: window.tnMind
+   This file keeps the PRESETS data, the catalog series list, the settings page and the glue
+   (drinking a vial, the VR program, offering the voice, night events). It waits up to ~30 s for
+   the libraries; if one is missing, the mod menu entry says which file and nothing else runs.
 
    Layers, each opt-in and removable:
    1. Body. A vial makes up to PER_DOSE changes in the preset's order, each through the game's own
-      "...Unlocked()" checks: ears, tail, fur, colors, face, eyes, arms, legs, hair, markings,
-      build (height/tone/thickness) and genitals. The first dose snapshots the body
-      (flags.TN_PRESET_SNAPSHOT); "Revert Body" restores it. Costume rule: the body looks like the
-      character but Steele stays Steele; the name is only on the vial and outfit.
+      "...Unlocked()" checks. The first dose snapshots the body (flags.TN_PRESET_SNAPSHOT);
+      "Revert Body" restores it. Costume rule: the body looks like the character but Steele stays
+      Steele; the name is only on the vial and outfit.
    2. Outfit. Separate wearables (armor + accessory), sold with the vial.
-   3. Voice. Offered once the look is complete, or imprinted directly with the preset's VR program
-      (TnImprint_<id>, reusable, sold by Jade); comments on doses, combat, sleep and flights at the
-      chatter rate set in the menu. Rule for every imprint (vial voice, VR, final form): unless
-      "Body follows the mind" is off (flags.TN_PRESET_ASSERT = 0), the mind reshapes the body
-      toward the preset like an automatic vial: one change per night's sleep, two at mind 50+.
+   3. Voice. Offered once the look is complete, or imprinted directly with the preset's VR program;
+      comments on doses, combat, sleep and flights at the chatter rate set in the menu. Rule for
+      every imprint (vial voice, VR, final form): unless "Body follows the mind" is off
+      (flags.TN_PRESET_ASSERT = 0), the mind reshapes the body toward the preset like an automatic
+      vial: one change per night's sleep, two at mind 50+.
    4. Mind (off by default, needs the voice): a dominance meter (flags.TN_PRESET_DOM, 0-100) that
-      rises with sleep, doses and wearing the outfit, and falls when Steele resists. Night shifts
-      (finish the body, put the outfit on), choice locks (the card's forbidden leaning; never the
-      only way out of a scene), outfit locks, and an end state picked in the menu: voice only,
-      final form (play goes on as the character: flags.TN_IMPRINT_FINAL, perk "Imprinted") or a
-      takeover bad end. "Warn me first" gives one last chance before either.
-   Hooks (TN_CharacterPresets_v3.3.mod): Appearance line, Jade's shop on Tavros, combat
-   start/win/loss, sleep, flying, and the button lock. Without the .mod only the vial, outfit and
-   menu work. All prose is original. */
+      rises with sleep, doses and wearing the outfit, and falls when Steele resists. Night shifts,
+      choice locks (never the only way out of a scene), outfit locks, and an end state picked in
+      the menu: voice only, final form (flags.TN_IMPRINT_FINAL, perk "Imprinted") or a takeover
+      bad end. "Warn me first" gives one last chance before either.
+   All prose is original. */
 (function () {
     "use strict";
     if (window.tnPresets) return;
@@ -4955,9 +4962,8 @@
     // ---------------------------------------------------------------------------
     // Small helpers
     // ---------------------------------------------------------------------------
+    var OWNER = "presets"; // owner id for tnBodyTF / tnMind
     function P(fn, dflt) { try { var v = fn(); return v === undefined ? dflt : v; } catch (err) { return dflt; } }
-    function G(key) { return P(function () { return window.GLOBAL[key]; }, undefined); }
-    function Gs(keys) { return (keys || []).map(G).filter(function (v) { return v !== undefined; }); }
     function pcx() { return window.pc; }
     function flags() { return window.flags; }
     function f0(k) { return P(function () { return flags()[k]; }, undefined); }
@@ -4968,292 +4974,42 @@
     function dbg(msg) {
         try { if (window.tnModMenuActive === true && typeof window.tnDebugLog === "function") window.tnDebugLog("[Presets] " + msg); } catch (e) {}
     }
-    // A game "...Unlocked(...)" check. Parts with no such check in the game are allowed.
-    function unlocked(pc, fn) {
-        if (typeof pc[fn] !== "function") return true;
-        var args = Array.prototype.slice.call(arguments, 2);
-        return P(function () { return pc[fn].apply(pc, args) !== false; }, true);
-    }
     function listText(a) {
         a = (a || []).slice();
         if (a.length < 2) return a.join("");
         return a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
     }
-    function capFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-    function getMarkings() { return P(function () { return JSON.parse(flags().TN_PRESET_MARKINGS); }, null); }
-    function sameList(a, b) {
-        a = (a || []).slice().sort(); b = (b || []).slice().sort();
-        return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
-    }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function chance(pct) { return Math.random() * 100 < pct; }
     function out(s) { if (s) P(function () { window.output(s); }); }
-    function say(preset, key, a, c) {
-        var t = preset.text && preset.text[key];
-        return typeof t === "function" ? t(pcx(), a, c) : null;
+    function toMain() { P(function () { window.mainGameMenu(); }); }
+
+    // Libraries (checked at start-up; see the bottom of the file).
+    var DEPS = [
+        ["tnEvents", "TN_Events_v3.3.js (with TN_Events_v3.3.mod)"],
+        ["tnMenuKit", "TN_MenuKit_v3.3.js"],
+        ["tnItems", "TN_Items_v3.3.js"],
+        ["tnBodyTF", "TN_BodyTF_v3.3.js"],
+        ["tnMind", "TN_Mind_v3.3.js"]
+    ];
+    function missingDeps() {
+        return DEPS.filter(function (d) { return !(window[d[0]] && window[d[0]].version); }).map(function (d) { return d[1]; });
     }
+    var Ev, MK, It, BT, MI, mind;
 
     // ---------------------------------------------------------------------------
-    // Part handlers: done(pc, t) = already matches; can(pc, t) = the game allows it;
-    // apply(pc, t, preset) changes it and returns the message.
+    // Body (tnBodyTF, owner "presets", the pre-split flag names)
     // ---------------------------------------------------------------------------
-    function inRange(v, r) { return !r || (v >= r[0] && v <= r[1]); }
-    function cockIdx(pc, t) {
-        for (var i = 0; i < (pc.cocks || []).length; i++) {
-            if (pc.cocks[i].cType !== G(t.type) && unlocked(pc, "cockTypeUnlocked", i, G(t.type))) return i;
-        }
-        return -1;
-    }
-    function vagIdx(pc, t) {
-        for (var i = 0; i < (pc.vaginas || []).length; i++) {
-            if (pc.vaginas[i].type !== G(t.type) && unlocked(pc, "vaginaTypeUnlocked", i, G(t.type))) return i;
-        }
-        return -1;
-    }
-    var PARTS = {
-        ears: {
-            done: function (pc, t) { return pc.earType === G(t.type) && sameList(pc.earFlags, Gs(t.flags)); },
-            can: function () { return true; },
-            apply: function (pc, t, p) {
-                pc.earType = G(t.type); pc.earFlags = Gs(t.flags);
-                return say(p, "ears", t) || "Your ears reshape themselves. " + b("Your ears have changed!");
-            }
-        },
-        tail: {
-            done: function (pc, t) { return pc.tailType === G(t.type) && pc.tailCount === t.count && sameList(pc.tailFlags, Gs(t.flags)); },
-            can: function (pc, t) {
-                if (P(function () { return pc.hasParasiteTail(); }, false)) return false; // leave parasite tails alone
-                if (P(function () { return pc.tailGenital; }, 0)) return false;          // and tail genitals
-                return unlocked(pc, "tailTypeUnlocked", G(t.type)) && unlocked(pc, "tailCountUnlocked", t.count);
-            },
-            apply: function (pc, t, p) {
-                var had = pc.tailCount > 0;
-                var msg = say(p, "tail", t, had);
-                pc.tailType = G(t.type); pc.tailCount = t.count; pc.tailFlags = Gs(t.flags);
-                return msg || "Your tail changes shape. " + b("Your tail has changed!");
-            }
-        },
-        skin: {
-            done: function (pc, t) { return pc.skinType === G(t.type) && (!t.tone || pc.skinTone === t.tone); },
-            can: function (pc, t) { return unlocked(pc, "skinTypeUnlocked", G(t.type)) && (!t.tone || unlocked(pc, "skinToneUnlocked", t.tone)); },
-            apply: function (pc, t, p) { pc.skinType = G(t.type); pc.skinFlags = Gs(t.flags); if (t.tone) pc.skinTone = t.tone; return say(p, "skin", t) || "Your skin changes. " + b("Your skin has changed!"); }
-        },
-        fur: {
-            done: function (pc, t) { return pc.furColor === t.color; },
-            can: function (pc, t) { return unlocked(pc, "furColorUnlocked", t.color); },
-            apply: function (pc, t, p) { pc.furColor = t.color; return say(p, "fur", t) || "Your fur turns " + t.color + ". " + b("Your fur is now " + t.color + "!"); }
-        },
-        face: {
-            done: function (pc, t) { return pc.faceType === G(t.type) && Gs(t.flags).every(function (f) { return pc.hasFaceFlag(f); }); },
-            can: function () { return true; },
-            apply: function (pc, t, p) {
-                pc.faceType = G(t.type);
-                Gs(t.flags).forEach(function (f) { if (!pc.hasFaceFlag(f)) pc.addFaceFlag(f); });
-                return say(p, "face", t) || "Your face reshapes itself. " + b("Your face has changed!");
-            }
-        },
-        eyes: {
-            done: function (pc, t) { return pc.eyeType === G(t.type) && pc.eyeColor === t.color; },
-            can: function (pc, t) {
-                return (pc.eyeType === G(t.type) || unlocked(pc, "eyeTypeUnlocked", G(t.type))) &&
-                    (pc.eyeColor === t.color || unlocked(pc, "eyeColorUnlocked", t.color));
-            },
-            apply: function (pc, t, p) { pc.eyeType = G(t.type); pc.eyeColor = t.color; return say(p, "eyes", t) || "Your eyes change. " + b("Your eyes are now " + t.color + "!"); }
-        },
-        arms: {
-            done: function (pc, t) { return pc.armType === G(t.type) && sameList(pc.armFlags, Gs(t.flags)); },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.armType = G(t.type); pc.armFlags = Gs(t.flags); return say(p, "arms", t) || "Your arms change. " + b("Your arms have changed!"); }
-        },
-        legs: {
-            done: function (pc, t) { return pc.legType === G(t.type) && pc.legCount === 2 && sameList(pc.legFlags, Gs(t.flags)); },
-            can: function (pc, t) {
-                if (!unlocked(pc, "legTypeUnlocked", G(t.type))) return false;
-                return pc.legCount === 2 || unlocked(pc, "legCountUnlocked", 2);
-            },
-            apply: function (pc, t, p) {
-                var had = pc.legCount;
-                pc.legCount = 2; pc.genitalSpot = 0;
-                pc.legType = G(t.type); pc.legFlags = Gs(t.flags);
-                return say(p, "legs", t, had) || "Your legs change. " + b("Your legs have changed!");
-            }
-        },
-        markings: {
-            done: function (pc, t) {
-                var m = getMarkings();
-                return !!m && m.color === t.color && sameList(m.areas, t.areas);
-            },
-            // markings sit on fur/scales/feathers/chitin/goo: wait until the skin can carry them
-            can: function (pc) { return Gs(["SKIN_TYPE_FUR", "SKIN_TYPE_SCALES", "SKIN_TYPE_FEATHERS", "SKIN_TYPE_CHITIN", "SKIN_TYPE_GOO"]).indexOf(pc.skinType) >= 0; },
-            apply: function (pc, t, p) {
-                flags().TN_PRESET_MARKINGS = JSON.stringify({ color: t.color, areas: t.areas.slice() });
-                var base = pc.skinType === G("SKIN_TYPE_FUR") ? "fur" : pc.skinType === G("SKIN_TYPE_SCALES") ? "scales" : "covering";
-                return say(p, "markings", t) || "Patches of your " + base + " fade to " + t.color + ". " + b("You now have " + t.color + " markings!");
-            }
-        },
-        hair: {
-            done: function (pc, t) { return pc.hairColor === t.color && (t.length === undefined || pc.hairLength === t.length); },
-            can: function (pc, t) { return unlocked(pc, "hairColorUnlocked", t.color) && (t.length === undefined || unlocked(pc, "hairLengthUnlocked", t.length)); },
-            apply: function (pc, t, p) { pc.hairColor = t.color; if (t.length !== undefined) pc.hairLength = t.length; return say(p, "hair", t) || "Your hair turns " + t.color + ". " + b("Your hair is now " + t.color + "!"); }
-        },
-        scales: {
-            done: function (pc, t) { return pc.scaleColor === t.color; },
-            can: function (pc, t) { return unlocked(pc, "scaleColorUnlocked", t.color); },
-            apply: function (pc, t, p) { pc.scaleColor = t.color; return say(p, "scales", t) || "Your scales change. " + b("Your scales are now " + t.color + "!"); }
-        },
-        wings: {
-            done: function (pc, t) { return pc.wingType === (G(t.type) || 0) && pc.wingCount === (t.count || 1); },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.wingType = G(t.type) || 0; pc.wingCount = t.count || 1; return say(p, "wings", t) || "Wings unfold from your back. " + b("You now have wings!"); }
-        },
-        horns: {
-            done: function (pc, t) {
-                var want = t.count || 2;
-                return pc.horns === want && pc.hornLength === (t.length || 0) && (!t.type || pc.hornType === G(t.type));
-            },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.horns = t.count || 2; pc.hornLength = t.length || 0; if (t.type) pc.hornType = G(t.type); return say(p, "horns", t) || "Horns push up from your head. " + b("You now have horns!"); }
-        },
-        antennae: {
-            done: function (pc, t) { return pc.antennaeType === (G(t.type) || 0); },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.antennaeType = G(t.type) || 0; return say(p, "antennae", t) || "Antennae sprout from your head. " + b("You now have antennae!"); }
-        },
-        beard: {
-            done: function (pc, t) { return pc.beardLength === (t.length || 0) && (t.style === undefined || pc.beardStyle === t.style); },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.beardLength = t.length || 0; if (t.style !== undefined) pc.beardStyle = t.style; return say(p, "beard", t) || "A beard grows in. " + b("You now have a beard!"); }
-        },
-        tongue: {
-            done: function (pc, t) { return pc.tongueType === G(t.type); },
-            can: function () { return true; },
-            apply: function (pc, t, p) { pc.tongueType = G(t.type); return say(p, "tongue", t) || "Your tongue changes. " + b("Your tongue has changed!"); }
-        },
-        // tallness in inches; tone/thickness 0-100. One step per dose toward each range.
-        build: {
-            done: function (pc, t) { return inRange(pc.tallness, t.tallness) && inRange(pc.tone, t.tone) && inRange(pc.thickness, t.thickness); },
-            can: function (pc, t) { return buildSteps(pc, t).length > 0; },
-            apply: function (pc, t, p) {
-                var ch = [];
-                buildSteps(pc, t).forEach(function (s) {
-                    if (s.stat === "tallness") pc.tallness += s.d;
-                    else if (s.stat === "tone") P(function () { pc.modTone(s.d, false); });
-                    else P(function () { pc.modThickness(s.d, false); });
-                    ch.push(s.text);
-                });
-                return say(p, "build", t, ch) || capFirst(listText(ch)) + ". " + b("Your build has changed!");
-            }
-        },
-        cock: {
-            done: function (pc, t) { return (pc.cocks || []).every(function (c) { return c.cType === G(t.type); }); },
-            can: function (pc, t) { return cockIdx(pc, t) >= 0; },
-            apply: function (pc, t, p) {
-                var i = cockIdx(pc, t);
-                var info = { index: i, before: P(function () { return pc.cockDescript(i); }, "cock"), sheathed: P(function () { return pc.hasSheath(i); }, false) };
-                pc.shiftCock(i, G(t.type));
-                return say(p, "cock", t, info) || "Your " + info.before + " changes shape. " + b("Your cock has changed!");
-            }
-        },
-        vagina: {
-            done: function (pc, t) { return (pc.vaginas || []).every(function (v) { return v.type === G(t.type); }); },
-            can: function (pc, t) { return vagIdx(pc, t) >= 0; },
-            apply: function (pc, t, p) {
-                var i = vagIdx(pc, t);
-                var info = { index: i, before: P(function () { return pc.vaginaDescript(i); }, "pussy") };
-                pc.shiftVagina(i, G(t.type));
-                return say(p, "vagina", t, info) || "Your " + info.before + " changes shape. " + b("Your pussy has changed!");
-            }
-        }
-    };
-    // One step toward range r: a third of the gap, at least min, never past the range.
-    function stepToward(v, r, min) {
-        var gap = v < r[0] ? r[0] - v : v - r[1];
-        return (v < r[0] ? 1 : -1) * Math.min(gap, Math.max(min, Math.ceil(gap / 3)));
-    }
-    function buildSteps(pc, t) {
-        var s = [];
-        if (t.tallness && !inRange(pc.tallness, t.tallness)) {
-            var up = pc.tallness < t.tallness[0];
-            var gap = up ? t.tallness[0] - pc.tallness : pc.tallness - t.tallness[1];
-            var d = (up ? 1 : -1) * Math.min(gap, Math.max(3, Math.ceil(gap / 3)));
-            if (unlocked(pc, "tallnessUnlocked", pc.tallness + d)) s.push({ stat: "tallness", d: d, text: up ? "you stretch a little taller" : "you settle a little shorter" });
-        }
-        if (t.tone && !inRange(pc.tone, t.tone)) {
-            var dt = stepToward(pc.tone, t.tone, 10);
-            if (unlocked(pc, "toneUnlocked", pc.tone + dt)) s.push({ stat: "tone", d: dt, text: dt > 0 ? "your muscles firm up" : "your muscles loosen and lengthen" });
-        }
-        if (t.thickness && !inRange(pc.thickness, t.thickness)) {
-            var dk = stepToward(pc.thickness, t.thickness, 10);
-            if (unlocked(pc, "thicknessUnlocked", pc.thickness + dk)) s.push({ stat: "thickness", d: dk, text: dk > 0 ? "your frame fills out" : "your frame slims down" });
-        }
-        return s;
-    }
-
-    // ---------------------------------------------------------------------------
-    // Snapshot and revert
-    // ---------------------------------------------------------------------------
-    var SNAP_FIELDS = ["earType", "earFlags", "tailType", "tailCount", "tailFlags", "skinType", "skinFlags",
-        "skinTone", "scaleColor", "furColor", "faceType", "faceFlags", "eyeType", "eyeColor", "armType", "armFlags",
-        "legType", "legCount", "legFlags", "genitalSpot", "hairColor", "hairLength", "beardLength", "beardStyle",
-        "tongueType", "wingType", "wingCount", "horns", "hornType", "hornLength", "antennaeType",
-        "tallness", "tone", "thickness"];
-    var COCK_FIELDS = ["cType", "flags", "knotMultiplier", "cockColor"];
-    var VAG_FIELDS = ["type", "flags", "vaginaColor", "clits", "wetnessRaw", "minLooseness"];
-    function copyFields(o, keys) {
-        var r = {};
-        keys.forEach(function (k) { var v = o[k]; r[k] = Array.isArray(v) ? v.slice() : v; });
-        return r;
-    }
-    function putFields(o, s, keys) {
-        keys.forEach(function (k) { if (k in s) o[k] = Array.isArray(s[k]) ? s[k].slice() : s[k]; });
-    }
-
-    function snapshot(pc) {
-        var f = flags();
-        if (f.TN_PRESET_SNAPSHOT) return;
-        var s = copyFields(pc, SNAP_FIELDS);
-        s._cocks = (pc.cocks || []).map(function (c) { return copyFields(c, COCK_FIELDS); });
-        s._vaginas = (pc.vaginas || []).map(function (v) { return copyFields(v, VAG_FIELDS); });
-        s._markings = f.TN_PRESET_MARKINGS || null;
-        f.TN_PRESET_SNAPSHOT = JSON.stringify(s);
-    }
-    function hasSnapshot() { return !!f0("TN_PRESET_SNAPSHOT"); }
+    function step(pc, preset, max) { return BT.step(pc, preset, max, OWNER); }
+    function isComplete(pc, preset) { return BT.isComplete(pc, preset, OWNER); }
+    function snapshot(pc) { BT.snapshot(pc, OWNER); }
+    function hasSnapshot() { return BT.hasSnapshot(OWNER); }
     function revert() {
-        var pc = pcx(), f = flags();
-        var s = P(function () { return JSON.parse(f.TN_PRESET_SNAPSHOT); }, null);
-        if (!pc || !s) return false;
-        putFields(pc, s, SNAP_FIELDS);
-        (s._cocks || []).forEach(function (c, i) { if (pc.cocks && pc.cocks[i]) putFields(pc.cocks[i], c, COCK_FIELDS); });
-        (s._vaginas || []).forEach(function (v, i) { if (pc.vaginas && pc.vaginas[i]) putFields(pc.vaginas[i], v, VAG_FIELDS); });
-        if (s._markings) f.TN_PRESET_MARKINGS = s._markings; else delete f.TN_PRESET_MARKINGS;
-        delete f.TN_PRESET_SNAPSHOT;
+        var f = flags();
+        if (!BT.revert(pcx(), OWNER)) return false;
         f.TN_PRESET = undefined;
         f.TN_PRESET_DOSES = 0;
         return true;
-    }
-
-    // ---------------------------------------------------------------------------
-    // The engine: one pass = up to max changes. Returns { messages, blocked, complete }.
-    // ---------------------------------------------------------------------------
-    function step(pc, preset, max) {
-        var res = { messages: [], blocked: [], complete: false };
-        preset.parts.forEach(function (t) {
-            var h = PARTS[t.part];
-            if (!h || res.messages.length >= max) return;
-            if (P(function () { return h.done(pc, t); }, false)) return;
-            if (!P(function () { return h.can(pc, t); }, false)) { res.blocked.push(t.part); return; }
-            var msg = P(function () { return h.apply(pc, t, preset); }, null);
-            if (msg) res.messages.push(msg);
-        });
-        res.complete = isComplete(pc, preset);
-        return res;
-    }
-    // Complete = every part matches or is blocked by the game (a blocked part can't hold it back).
-    function isComplete(pc, preset) {
-        return preset.parts.every(function (t) {
-            var h = PARTS[t.part];
-            return !h || P(function () { return h.done(pc, t); }, false) || !P(function () { return h.can(pc, t); }, false);
-        });
     }
 
     // ---------------------------------------------------------------------------
@@ -5272,28 +5028,23 @@
     function finalId() { return f0("TN_IMPRINT_FINAL") || null; }
 
     // ---------------------------------------------------------------------------
-    // Voice
+    // Voice and meter (tnMind mind "presets": flags TN_PRESET_DOM / _MILESTONE / _PUSH_DAY)
     // ---------------------------------------------------------------------------
     function voiceOf(id) { return id && PRESETS[id] && PRESETS[id].voice || null; }
     function voiceId() { return f0("TN_PRESET_VOICE") || null; }
-    function pick(list) { return list && list.length ? list[Math.floor(Math.random() * list.length)] : ""; }
-    function stage() { return finalId() ? "final" : (mindOn() && dom() >= 50 ? "high" : "low"); }
-    function line(v, trigger) {
-        var l = v && v.lines[trigger];
-        if (!l) return "";
-        if (Array.isArray(l)) return pick(l);
-        var s = stage();
-        return pick(l[s] || (s === "final" && l.high) || l.low || l.high || []);
-    }
-    function aside(text) {
-        return text ? '\n\n<span style="font-style:italic;color:#7fb2e5">' + text + "</span>" : "";
-    }
+    function dom() { return mind.meter.get(); }
+    function setDom(v) { mind.meter.set(v); }
+    function addDom(d) { mind.meter.add(d); }
+    function domHint(d) { return mind.meter.hint(d); }
+    function line(v, trigger) { return MI.line(v, trigger, mind.stage()); }
+    function aside(text) { return MI.aside(text); }
     // The aside HTML for a trigger, or "" (no voice, mod off).
-    function voiceLine(trigger) {
-        if (!active()) return "";
-        var id = voiceId() || finalId();
-        var v = voiceOf(id);
-        return v ? aside(line(v, trigger)) : "";
+    function voiceLine(trigger) { return mind.say(trigger); }
+    function mindActive() { return active() && mindOn() && !!voiceOf(voiceId()); }
+    function milestones(preset) {
+        var ms = preset.milestones || {}, map = {};
+        [25, 50, 75].forEach(function (lv) { if (ms[lv]) map[lv] = ms[lv]; });
+        return mind.meter.milestone(map);
     }
     function offered(id) { return (f0("TN_PRESET_VOICE_OFFERED") || "").split(",").indexOf(id) >= 0; }
     function markOffered(id) {
@@ -5334,39 +5085,13 @@
         return true;
     }
 
-    // Ambient triggers from the .mod hooks. outFn: where to print (combatOutput in combat).
+    // Ambient triggers (tnEvents combatStart/combatWin/combatLoss/fly). outFn: combatOutput in combat.
     var AMBIENT_DOM = { combatWin: 1 };
-    function event(trigger, outFn) {
-        if (!active()) return;
-        var id = voiceId() || finalId();
-        if (!voiceOf(id)) return;
-        if (mindOn() && !finalId() && AMBIENT_DOM[trigger]) addDom(AMBIENT_DOM[trigger]);
-        if (!chance(rate())) return;
-        var s = voiceLine(trigger);
-        if (!s) return;
-        P(function () { (typeof outFn === "function" ? outFn : window.output)(s); });
-    }
+    function event(trigger, outFn) { mind.chatter(trigger, outFn, AMBIENT_DOM[trigger]); }
 
     // ---------------------------------------------------------------------------
-    // Mind: dominance meter, milestones, night shifts, locks, end states
-    // ---------------------------------------------------------------------------
-    function dom() { return clamp(Number(f0("TN_PRESET_DOM")) || 0, 0, 100); }
-    function setDom(v) { flags().TN_PRESET_DOM = clamp(Math.round(v), 0, 100); }
-    function addDom(d) { setDom(dom() + d); }
-    function domHint(d) {
-        return d >= 90 ? "overwhelming" : d >= 75 ? "strong" : d >= 50 ? "insistent" : d >= 25 ? "present" : d > 0 ? "faint" : "quiet";
-    }
-    function mindActive() { return active() && mindOn() && !!voiceOf(voiceId()); }
-    function milestones(preset) {
-        var f = flags(), seen = Number(f.TN_PRESET_MILESTONE) || 0, d = dom(), msg = "";
-        [25, 50, 75].forEach(function (lv) {
-            if (d >= lv && seen < lv && preset.milestones && preset.milestones[lv]) { msg = preset.milestones[lv]; seen = lv; }
-        });
-        f.TN_PRESET_MILESTONE = seen;
-        return msg;
-    }
-
     // Outfit helpers
+    // ---------------------------------------------------------------------------
     var outfits = {}; // id -> key -> class
     function outfitPieces(id) {
         var p = PRESETS[id];
@@ -5389,7 +5114,7 @@
             var it = ownedPiece(pc, x);
             if (!it) return;
             var cur = slotItem(pc, x.data.slot);
-            if (cur && P(function () { return cur.hasFlag(G("ITEM_FLAG_NO_REMOVE")); }, false)) return;
+            if (cur && P(function () { return cur.hasFlag(window.GLOBAL.ITEM_FLAG_NO_REMOVE); }, false)) return;
             var ok = P(function () {
                 var old = pc.inventory.swapItem(it);
                 if (old && P(function () { return old.getClassName(); }, "") !== "EmptySlot") pc.inventory.insertItem(old);
@@ -5399,6 +5124,7 @@
         });
         return done;
     }
+    // The personality keeps the outfit on (mind layer, high meter or final form).
     function outfitLocked(item) {
         var pc = pcx();
         if (!pc || !active() || !(mindOn() || finalId()) || !locksOn()) return false;
@@ -5407,15 +5133,12 @@
     }
     function ownsAnyPiece(pc, id) { return outfitPieces(id).some(function (x) { return !wornPiece(pc, x) && ownedPiece(pc, x); }); }
 
-    // Sleep hook (start of the game's sleepHeal(), which every sleep path calls, crew sleep-withs
-    // included). Only changes state here; the night's text and any end scene are queued and shown
-    // as a wake-up scene at the next mainGameMenu() (onWake), so they never land mid-scene.
-    function now() { return P(function () { return window.GetGameTimestamp(); }, 0); }
-    function queue(text) {
-        if (!text) return;
-        var f = flags();
-        f.TN_PRESET_WAKE = (f.TN_PRESET_WAKE ? f.TN_PRESET_WAKE + "\n\n" : "") + text;
-    }
+    // ---------------------------------------------------------------------------
+    // Nights. tnEvents "sleep" (start of sleepHeal(), once per night) only changes state; the
+    // night's text goes to tnEvents.queueWake() and any end state to flags.TN_PRESET_END, both
+    // shown at the next mainGameMenu() (tnEvents "wake"), so they never land mid-scene.
+    // ---------------------------------------------------------------------------
+    function queue(text) { if (text) Ev.queueWake(text); }
     // An imprinted mind asserts its own form: one change per night, two at mind 50+.
     // Returns the night's text, or "".
     function assertBody(pc, id) {
@@ -5433,10 +5156,6 @@
         if (!active()) return;
         var id = voiceId(), fin = finalId(), pc = pcx(), f = flags();
         if (!pc || !f) return;
-        // sleepHeal can run more than once in one sleep: count a night once per 4 hours
-        var t = now(), last = Number(f.TN_PRESET_LAST_SLEEP);
-        if (t && last && t - last < 240 && t >= last) return;
-        f.TN_PRESET_LAST_SLEEP = t;
         if (fin) { queue(assertBody(pc, fin)); if (chance(rate())) queue(voiceLine("sleep").replace(/^\n\n/, "")); return; }
         var v = voiceOf(id), preset = PRESETS[id];
         if (!v) return;
@@ -5450,8 +5169,7 @@
         text.push(asserted);
 
         if (d >= 25 && nightOn() && chance(d)) {
-            var wp = P(function () { return pc.willpower() / Math.max(1, pc.willpowerMax()); }, 0.3);
-            var resist = clamp(Math.round(wp * 60) - Math.floor(d / 4), 5, 60);
+            var resist = MI.willpowerChance(pc, 60, 5, 60, Math.floor(d / 4));
             if (chance(resist)) {
                 addDom(-3);
                 text.push(preset.resistText + aside(line(v, "resisted")));
@@ -5475,45 +5193,48 @@
         // End states: full meter + complete look.
         if (dom() >= 100 && cap() !== "voice" && isComplete(pc, preset)) f.TN_PRESET_END = id;
     }
-    // mainGameMenu() hook: show what happened overnight. Returns true if it took over the screen.
+    // tnEvents "wake" (after queued wake-up texts): start a pending end state. true = took the screen.
     function onWake() {
         var f = flags();
-        if (!f || !active() || !(f.TN_PRESET_WAKE || f.TN_PRESET_END)) return false;
-        var text = f.TN_PRESET_WAKE, end = f.TN_PRESET_END;
-        delete f.TN_PRESET_WAKE; delete f.TN_PRESET_END;
-        if (end && !PRESETS[end]) end = null;
-        if (!text && end) { startEnd(end); return true; }
-        if (!text) return false;
-        window.clearOutput();
-        try { window.author("TN"); } catch (e) {}
-        out(text);
-        window.clearMenu();
-        window.addButton(0, "Next", end ? function () { startEnd(end); } : toMain);
+        if (!f || !active()) return false;
+        if (f.TN_PRESET_WAKE) { // queued by a pre-split version of this mod
+            var text = f.TN_PRESET_WAKE;
+            delete f.TN_PRESET_WAKE;
+            window.clearOutput();
+            try { window.author("TN"); } catch (e) {}
+            out(text);
+            window.clearMenu();
+            window.addButton(0, "Next", toMain);
+            return true;
+        }
+        var end = f.TN_PRESET_END;
+        if (!end) return false;
+        delete f.TN_PRESET_END;
+        if (!PRESETS[end]) return false;
+        startEnd(end);
         return true;
     }
     function startEnd(id) { if (warnOn() && !f0("TN_PRESET_WARNED")) warnScene(id); else endScene(id); }
-    function toMain() { P(function () { window.mainGameMenu(); }); }
 
     function warnScene(id) {
         var p = PRESETS[id], v = p.voice;
-        window.clearOutput();
-        try { window.author("TN"); } catch (e) {}
         flags().TN_PRESET_WARNED = 1;
-        out(p.warnText + aside(line(v, "warn")) + "\n\n" + b(cap() === "badend" ? "If you let go now, Steele won't be the one who wakes up next time." : "If you let go now, you won't be wearing " + p.name + "'s look anymore. You'll be " + p.name + "."));
-        window.clearMenu();
-        window.addButton(0, "Hold On", function () {
-            window.clearOutput(); setDom(85);
-            out("You grab hold of your own name and say it out loud, twice. It helps. The pilot's calm eases back a step." + aside(line(v, "pushBack")) + "\n\n" + b("Next time, there will be no warning."));
-            window.clearMenu(); window.addButton(0, "Next", toMain);
-        }, "Hold On", "Push the voice back a little. The next time the meter fills, the end comes without a warning.");
-        window.addButton(1, "Purge", function () {
-            window.clearOutput(); removeVoice();
-            out("You take a long breath and let the voice go, all of it, the way you'd cut a comm line. The quiet afterward is enormous." + aside(lastVoiceBye) + "\n\n" + b("The voice is gone. Your body stays as it is (Revert Body in the mod menu restores it)."));
-            window.clearMenu(); window.addButton(0, "Next", toMain);
-        }, "Purge", "Send the voice away for good and reset the mind meter.");
-        window.addButton(2, "Let Go", function () { endScene(id); }, "Let Go", cap() === "badend" ? "Let the character take over. This ends the game." : "Become the character. Play goes on.");
+        MI.warnScene({
+            text: p.warnText + aside(line(v, "warn")) + "\n\n" + b(cap() === "badend" ? "If you let go now, Steele won't be the one who wakes up next time." : "If you let go now, you won't be wearing " + p.name + "'s look anymore. You'll be " + p.name + "."),
+            onHold: function () {
+                setDom(85);
+                return "You grab hold of your own name and say it out loud, twice. It helps. The pilot's calm eases back a step." + aside(line(v, "pushBack")) + "\n\n" + b("Next time, there will be no warning.");
+            },
+            holdTip: "Push the voice back a little. The next time the meter fills, the end comes without a warning.",
+            onPurge: function () {
+                removeVoice();
+                return "You take a long breath and let the voice go, all of it, the way you'd cut a comm line. The quiet afterward is enormous." + aside(lastVoiceBye) + "\n\n" + b("The voice is gone. Your body stays as it is (Revert Body in the mod menu restores it).");
+            },
+            purgeTip: "Send the voice away for good and reset the mind meter.",
+            onLetGo: function () { endScene(id); },
+            letGoTip: cap() === "badend" ? "Let the character take over. This ends the game." : "Become the character. Play goes on."
+        });
     }
-
     function endScene(id) {
         if (cap() === "badend") takeover(id, 0); else becomeFinal(id);
     }
@@ -5521,76 +5242,38 @@
         for (var i = 0; i < 12; i++) { var r = step(pc, preset, 99); if (r.complete || !r.messages.length) break; }
     }
     function becomeFinal(id) {
-        var pc = pcx(), p = PRESETS[id], f = flags(), fin = p.final;
-        window.clearOutput();
-        try { window.author("TN"); } catch (e) {}
-        finishBody(pc, p);
-        equipOutfit(pc, id);
-        f.TN_IMPRINT_FINAL = id;
-        delete f.TN_PRESET_VOICE; // the voice is part of Steele now
-        f.TN_PRESET_DOM = 100;
-        var applied = {};
-        Object.keys(fin.stats || {}).forEach(function (k) { if (typeof pc[k] === "number") { pc[k] += fin.stats[k]; applied[k] = fin.stats[k]; } });
-        if (fin.personality) P(function () {
-            var before = isFinite(Number(pc.personality)) ? Number(pc.personality) : 50;
-            pc.personality = clamp(before + fin.personality, 0, 100);
-            applied.personality = pc.personality - before; // the real change, so undo is exact
+        var pc = pcx(), p = PRESETS[id], f = flags();
+        MI.finalScene({
+            pc: pc, final: p.final, statsFlag: "TN_IMPRINT_STATS",
+            before: function () {
+                finishBody(pc, p);
+                equipOutfit(pc, id);
+                f.TN_IMPRINT_FINAL = id;
+                delete f.TN_PRESET_VOICE; // the voice is part of Steele now
+                f.TN_PRESET_DOM = 100;
+            }
         });
-        f.TN_IMPRINT_STATS = JSON.stringify(applied);
-        P(function () { pc.createPerk(fin.perk, 0, 0, 0, 0, fin.perkTip); });
-        out(fin.text(pc));
-        window.clearMenu(); window.addButton(0, "Next", toMain);
     }
     // Safety valve: undo the final form (mod menu).
     function undoFinal() {
         var pc = pcx(), f = flags(), id = finalId();
         if (!pc || !id) return false;
-        var p = PRESETS[id], st = P(function () { return JSON.parse(f.TN_IMPRINT_STATS); }, {}) || {};
-        Object.keys(st).forEach(function (k) { if (isFinite(Number(pc[k]))) pc[k] = Number(pc[k]) - st[k]; });
-        if (st.personality !== undefined) pc.personality = clamp(pc.personality, 0, 100);
-        if (p) P(function () { pc.removePerk(p.final.perk); });
-        delete f.TN_IMPRINT_FINAL; delete f.TN_IMPRINT_STATS;
+        var p = PRESETS[id];
+        MI.undoFinal(pc, "TN_IMPRINT_STATS", p ? p.final.perk : null);
+        delete f.TN_IMPRINT_FINAL;
         f.TN_PRESET_DOM = 0; delete f.TN_PRESET_WARNED; delete f.TN_PRESET_MILESTONE;
         return p ? p.final.remove : true;
     }
     function takeover(id, n) {
         var pc = pcx(), p = PRESETS[id];
-        window.clearOutput();
-        try { window.author("TN"); } catch (e) {}
-        if (n === 0) { finishBody(pc, p); equipOutfit(pc, id); }
-        out(p.takeover[n](pc));
-        window.clearMenu();
-        if (n + 1 < p.takeover.length) window.addButton(0, "Next", function () { takeover(id, n + 1); });
-        else P(function () { window.badEnd("GAME OVER"); });
+        MI.takeover({ pages: p.takeover, n: n, pc: pc, before: function () { finishBody(pc, p); equipOutfit(pc, id); } });
     }
-
-    // Button lock (from the .mod hook in ui.addButton). Returns {title, text} to disable, or null.
-    var EXITS = /^(leave|back|next|run|flee|escape|fight|continue|done|exit|cancel|nevermind|never mind|no|yes|ok)$/i;
-    function lockFor(slot, caption, fn) {
-        if (typeof fn !== "function" || slot === 14 || EXITS.test(String(caption || "").trim())) return null;
-        var id = finalId() || voiceId();
-        var v = voiceOf(id);
-        if (!v || !v.locks || !active() || !locksOn() || !(mindOn() || finalId())) return null;
-        if (!finalId() && dom() < 50) return null;
-        var src = P(function () { return Function.prototype.toString.call(fn); }, "");
-        var forbid = v.locks.hard ? "addHard(" : v.locks.nice ? "addNice(" : v.locks.mischievous ? "addMischievous(" : null;
-        if (!forbid || src.indexOf(forbid) < 0) return null;
-        // mixed handlers (the same button can go several ways) stay open
-        var others = ["addHard(", "addNice(", "addMischievous("].filter(function (k) { return k !== forbid && src.indexOf(k) >= 0; });
-        if (others.length) return null;
-        return { title: "Not You", text: line(v, "lockDialogue") || "That's not who you are." };
-    }
-
     // Menu: push back once per game day.
     function pushBack() {
-        var pc = pcx(), f = flags();
         if (!mindActive()) return "There's no voice to push back.";
-        var today = Number(window.days) || 0;
-        if (Number(f.TN_PRESET_PUSH_DAY) === today) return "You've already pushed back today. Try again tomorrow.";
-        f.TN_PRESET_PUSH_DAY = today;
-        var wp = P(function () { return pc.willpower() / Math.max(1, pc.willpowerMax()); }, 0.3);
-        if (chance(clamp(Math.round(wp * 80), 15, 85))) { addDom(-10); return "You push back hard. The voice gives ground. (" + domHint(dom()) + ")"; }
-        addDom(-3); return "You push back, but the voice barely budges. (" + domHint(dom()) + ")";
+        var r = mind.meter.pushBack(pcx(), { dayFlag: "TN_PRESET_PUSH_DAY", strong: -10, weak: -3 });
+        if (r.already) return "You've already pushed back today. Try again tomorrow.";
+        return r.ok ? "You push back hard. The voice gives ground. (" + domHint(dom()) + ")" : "You push back, but the voice barely budges. (" + domHint(dom()) + ")";
     }
 
     // ---------------------------------------------------------------------------
@@ -5656,162 +5339,38 @@
     }
 
     // ---------------------------------------------------------------------------
-    // Items: one vial class per preset and one class per outfit piece, registered with the
-    // game's class registry so saves load them.
+    // Items (tnItems): one vial and VR class per preset and one class per outfit piece, under
+    // the pre-split class names so saves load them.
     // ---------------------------------------------------------------------------
-    function gameRequire() {
-        var chunks = window.webpackChunktits_html;
-        if (!chunks || typeof chunks.push !== "function") return null;
-        var req = null;
-        try { chunks.push([["tn-presets-" + Date.now()], {}, function (r) { req = r; }]); } catch (err) { return null; }
-        return typeof req === "function" ? req : null;
-    }
-    function itemParts() {
-        var req = gameRequire();
-        function mod(id) { return P(function () { return req(id); }, null); }
-        var reg = window.Serialization || P(function () { return mod(54014).yq; }, null);
-        var classes = P(function () { return reg.RegisteredClasses; }, null);
-        var Base = P(function () { return mod(95164).Jo; }, null);
-        if (typeof Base !== "function" && classes) {
-            ["Foxfire", "AmberSeed", "Kirkite"].some(function (n) {
-                var C = classes[n];
-                if (typeof C !== "function") return false;
-                Base = Object.getPrototypeOf(C);
-                return typeof Base === "function";
-            });
-        }
-        return {
-            Base: typeof Base === "function" ? Base : null, reg: reg,
-            names: P(function () { return mod(18366).g; }, null),
-            text: P(function () { return mod(69289).m; }, null)
-        };
-    }
-    function registerClass(reg, cls, C) {
-        if (reg && typeof reg.registerClass === "function") reg.registerClass(cls, C);
-        else if (reg && reg.RegisteredClasses) reg.RegisteredClasses[cls] = C;
-    }
-    function nameItem(obj, it, parts) {
-        obj.shortName = it.shortName;
-        obj.longName = it.longName;
-        if (parts.names) P(function () { parts.names.addFullName(it.shortName, parts.text ? parts.text.toTitleCase(it.longName) : it.longName); });
-        obj.description = it.description;
-        obj.tooltip = it.tooltip;
-        if (parts.names) P(function () { parts.names.addTooltip(it.shortName, it.tooltip); });
-        obj.basePrice = it.price;
-    }
-
-    var items = {};
-    function defineVial(id, parts) {
-        var preset = PRESETS[id], Base = parts.Base, cls = "TnPreset_" + id, g = window.GLOBAL;
-        var existing = P(function () { return parts.reg.RegisteredClasses[cls]; }, null);
-        if (typeof existing === "function") { items[id] = existing; return; }
-        var it = preset.item;
-        class TnPresetVial extends Base {
-            constructor() {
-                super();
-                this.stackSize = 10;
-                this.type = g.PILL;
-                nameItem(this, it, parts);
-                this.customIcon = "cream";
-                this.combatUsable = false;
-                this.targetsSelf = true;
-                // drink() removes the vial itself, so a vial used while the mod is off isn't lost
-                this.addFlag(g.NOT_CONSUMED_BY_DEFAULT);
-            }
-            getClassName() { return cls; }
-            static getClassName() { return cls; }
-            useFunction(target) {
-                if (!target || P(function () { return target.getClassName(); }, "") !== "PlayerCharacter") {
-                    window.clearOutput();
-                    out("They don't seem interested in the vial.");
-                    return false;
-                }
-                var used = drink(id);
-                if (used) P(function () { target.inventory.removeItemByClass(TnPresetVial, 1); });
-                return used === "menu"; // false: the game adds a Next button
-            }
-        }
-        Object.defineProperty(TnPresetVial, "name", { value: cls });
-        new TnPresetVial(); // make one to be sure the class works before the game sees it
-        registerClass(parts.reg, cls, TnPresetVial);
-        items[id] = TnPresetVial;
-    }
-    var vrItems = {};
-    function defineVR(id, parts) {
-        var Base = parts.Base, cls = "TnImprint_" + id, g = window.GLOBAL, it = PRESETS[id].vr;
-        var existing = P(function () { return parts.reg.RegisteredClasses[cls]; }, null);
-        if (typeof existing === "function") { vrItems[id] = existing; return; }
-        class TnImprintVR extends Base {
-            constructor() {
-                super();
-                this.stackSize = 1;
-                this.type = g.PILL;
-                nameItem(this, it, parts);
-                this.combatUsable = false;
-                this.targetsSelf = true;
-                this.addFlag(g.NOT_CONSUMED_BY_DEFAULT); // reusable headset
-            }
-            getClassName() { return cls; }
-            static getClassName() { return cls; }
-            useFunction(target) {
-                if (!target || P(function () { return target.getClassName(); }, "") !== "PlayerCharacter") {
-                    window.clearOutput(); out("They'd rather not put that on."); return false;
-                }
-                return useVR(id) === "menu";
-            }
-        }
-        Object.defineProperty(TnImprintVR, "name", { value: cls });
-        new TnImprintVR();
-        registerClass(parts.reg, cls, TnImprintVR);
-        vrItems[id] = TnImprintVR;
-    }
-    function defineOutfit(id, o, parts) {
-        var Base = parts.Base, cls = "TnOutfit_" + id + "_" + o.key, g = window.GLOBAL;
-        outfits[id] = outfits[id] || {};
-        var existing = P(function () { return parts.reg.RegisteredClasses[cls]; }, null);
-        if (typeof existing === "function") { outfits[id][o.key] = existing; return; }
-        class TnPresetOutfit extends Base {
-            constructor() {
-                super();
-                this.stackSize = 1;
-                this.type = g[o.slot];
-                this.isUsable = false;
-                nameItem(this, o, parts);
-                var keys = ["attack", "defense", "shieldDefense", "shields", "sexiness", "critBonus", "evasion", "fortification", "resolve"];
-                for (var i = 0; i < keys.length; i++) this[keys[i]] = (o.stats && o.stats[keys[i]]) || 0;
-                var self = this;
-                Object.keys(o.resist || {}).forEach(function (k) { P(function () { self.resistances[k].resistanceValue = o.resist[k]; }); });
-            }
-            getClassName() { return cls; }
-            static getClassName() { return cls; }
-            // The personality keeps the outfit on (mind layer, high meter or final form).
-            hasFlag(fl) {
-                if (fl === window.GLOBAL.ITEM_FLAG_NO_REMOVE && outfitLocked(this)) return true;
-                return super.hasFlag(fl);
-            }
-        }
-        Object.defineProperty(TnPresetOutfit, "name", { value: cls });
-        new TnPresetOutfit();
-        registerClass(parts.reg, cls, TnPresetOutfit);
-        outfits[id][o.key] = TnPresetOutfit;
-    }
+    var items = {}, vrItems = {};
+    function assign(a, c) { var r = {}; Object.keys(a).forEach(function (k) { r[k] = a[k]; }); Object.keys(c).forEach(function (k) { r[k] = c[k]; }); return r; }
     function allRegistered() {
         return Object.keys(PRESETS).every(function (id) {
             return items[id] && (!PRESETS[id].vr || vrItems[id]) && (PRESETS[id].outfit || []).every(function (o) { return outfits[id] && outfits[id][o.key]; });
         });
     }
-
     var lastError = null;
     function ensureItems() {
-        if (!window.GLOBAL) return false;
+        if (!window.GLOBAL || !It) return false;
         if (allRegistered()) return true;
         try {
-            var parts = itemParts();
-            if (!parts.Base) throw new Error("the game's item class wasn't found");
+            if (!It.ready()) throw new Error("the game's item class wasn't found");
             Object.keys(PRESETS).forEach(function (id) {
-                if (!items[id]) defineVial(id, parts);
-                if (PRESETS[id].vr && !vrItems[id]) defineVR(id, parts);
-                (PRESETS[id].outfit || []).forEach(function (o) { if (!(outfits[id] && outfits[id][o.key])) defineOutfit(id, o, parts); });
+                var p = PRESETS[id];
+                if (!items[id]) items[id] = It.defineConsumable(assign(p.item, {
+                    className: "TnPreset_" + id, stackSize: 10, icon: "cream",
+                    refuse: "They don't seem interested in the vial.",
+                    use: function () { return drink(id); }
+                }));
+                if (p.vr && !vrItems[id]) vrItems[id] = It.defineConsumable(assign(p.vr, {
+                    className: "TnImprint_" + id, stackSize: 1, reusable: true, // reusable headset
+                    refuse: "They'd rather not put that on.",
+                    use: function () { return useVR(id); }
+                }));
+                (p.outfit || []).forEach(function (o) {
+                    outfits[id] = outfits[id] || {};
+                    if (!outfits[id][o.key]) outfits[id][o.key] = It.defineWearable(assign(o, { className: "TnOutfit_" + id + "_" + o.key, locked: outfitLocked }));
+                });
             });
         } catch (err) {
             if (!lastError || String(lastError) !== String(err)) {
@@ -5822,31 +5381,16 @@
         }
         return allRegistered();
     }
-    // Register at start-up so saves holding a vial or outfit load. Tries for about a minute.
-    (function registerItems(tries) {
-        if (ensureItems()) { dbg("items ready"); return; }
-        if (tries < 120) setTimeout(function () { registerItems(tries + 1); }, 500);
-    })(0);
-
     function giveItem(C, label) {
         var pc = pcx();
         if (!pc || !pc.inventory || !ensureItems() || !C) return "The game isn't ready yet: load a save first.";
-        var it = new C();
-        if (!pc.inventory.hasSpaceForItem(it)) return "Your inventory is full.";
-        pc.inventory.insertItem(it);
-        return "Added " + label + " to your inventory.";
+        return It.give(C, label);
     }
     function give(id) { ensureItems(); return giveItem(items[id], "one " + PRESETS[id].name + " vial"); }
     function giveVR(id) { ensureItems(); return giveItem(vrItems[id], "the " + PRESETS[id].name + " VR program"); }
     function giveOutfit(id) {
         ensureItems();
         return outfitPieces(id).map(function (x) { return giveItem(x.cls, "the " + x.data.longName); }).join(" ");
-    }
-
-    // Shop hook: adds each preset's vial and outfit to a vanilla vendor's list.
-    function sells(id, shopId) {
-        var s = PRESETS[id] && PRESETS[id].shop && PRESETS[id].shop[shopId];
-        return !!s && Number(P(function () { return pcx().level; }, 0)) >= (s.level || 0);
     }
     function stockFor(id) {
         var l = [];
@@ -5855,21 +5399,10 @@
         outfitPieces(id).forEach(function (x) { l.push(x.cls); });
         return l;
     }
-    // Jade's main Buy list. With the catalog hook in place (Look-Alikes button) the presets live
-    // there instead, so the Buy list stays readable; an older .mod without it still gets the items.
-    var catalogHooked = false;
-    function shop(shopId, list) {
-        if (!active() || !Array.isArray(list) || !ensureItems()) return;
-        if (shopId === "jade" && catalogHooked) return;
-        Object.keys(PRESETS).forEach(function (id) {
-            if (!sells(id, shopId)) return;
-            stockFor(id).forEach(function (c) { if (list.indexOf(c) < 0) list.push(c); });
-        });
-    }
 
     // ---------------------------------------------------------------------------
-    // Jade's Look-Alike catalog: series -> character -> a small shop with that character's
-    // vial, VR program and outfit. Presets missing from CATALOG land under "Other".
+    // Jade's Look-Alike catalog (tnItems.catalog): series -> character -> a small shop with that
+    // character's vial, VR program and outfit. Presets missing from CATALOG land under "Other".
     // ---------------------------------------------------------------------------
     var CATALOG = [
         ["Star Fox", ["fox_mccloud", "krystal", "falco", "peppy", "slippy", "wolf_o_donnell", "leon", "andross"]],
@@ -5880,79 +5413,46 @@
         ["Pok\u00e9mon", ["dragonite", "charizard", "goodra"]],
         ["Monsters and Spirits", ["godzilla", "kurama"]]
     ];
-    function catalogSeries() {
-        var listed = {}, out = [];
+    function priceLine(p) {
+        return p.name + ": vial " + p.item.price + " credits" + (p.vr ? ", VR program " + p.vr.price : "") + ((p.outfit || []).length ? ", outfit " + p.outfit.map(function (o) { return o.price; }).reduce(function (a, b2) { return a + b2; }, 0) : "") + ".";
+    }
+    function setupCatalog() {
+        It.catalog.vendor("jade", {
+            caption: "Look-Alikes", tipTitle: "Look-Alikes",
+            tip: "Jade's look-alike catalog: vials, VR imprint programs and outfits modeled on famous characters.",
+            intro: function (any) {
+                return "Jade taps her holo-console and a second catalog slides up over the first, every page a famous face. <i>\u201cMy look-alike line,\u201d</i> she says, a little proud and a little sheepish. <i>\u201cCosmetic splices, imprint programs, the outfits to go with them. Pick a set and I\u2019ll pull up the whole kit.\u201d</i>"
+                    + (any ? "" : "\n\n<i>\u201cNothing\u2019s cleared for your license yet. Come back once you\u2019ve got a little more experience out there.\u201d</i>");
+            },
+            onShow: function () { window.jade.showAll(); },
+            shopkeeper: function () { return window.jade; }
+        });
+        var listed = {};
         CATALOG.forEach(function (c) { c[1].forEach(function (id) { listed[id] = 1; }); });
         var other = Object.keys(PRESETS).filter(function (id) { return !listed[id]; });
         CATALOG.concat(other.length ? [["Other", other]] : []).forEach(function (c) {
-            var ids = c[1].filter(function (id) { return PRESETS[id] && sells(id, "jade"); });
-            if (ids.length) out.push([c[0], ids]);
+            c[1].forEach(function (id) {
+                var p = PRESETS[id], s = p && p.shop && p.shop.jade;
+                if (!s) return;
+                It.catalog.add({
+                    vendor: "jade", series: c[0], id: id, name: p.name, level: s.level || 0,
+                    tooltip: p.item.tooltip, priceLine: priceLine(p),
+                    stock: function () { return ensureItems() ? stockFor(id) : []; },
+                    visible: function () { return active() && ensureItems(); }
+                });
+            });
         });
-        return out;
-    }
-    function catalogMenu(back) {
-        var series = catalogSeries();
-        window.clearOutput();
-        P(function () { window.jade.showAll(); });
-        out("Jade taps her holo-console and a second catalog slides up over the first, every page a famous face. <i>\u201cMy look-alike line,\u201d</i> she says, a little proud and a little sheepish. <i>\u201cCosmetic splices, imprint programs, the outfits to go with them. Pick a set and I\u2019ll pull up the whole kit.\u201d</i>"
-            + (series.length ? "" : "\n\n<i>\u201cNothing\u2019s cleared for your license yet. Come back once you\u2019ve got a little more experience out there.\u201d</i>"));
-        window.clearMenu();
-        series.forEach(function (c, i) {
-            if (i < 14) window.addButton(i, c[0], function () { seriesMenu(i, back); }, c[0], c[1].map(function (id) { return PRESETS[id].name; }).join(", "));
-        });
-        window.addButton(14, "Back", back);
-    }
-    function seriesMenu(i, back) {
-        var c = catalogSeries()[i];
-        if (!c) return catalogMenu(back);
-        window.clearOutput();
-        P(function () { window.jade.showAll(); });
-        out("<b>" + c[0] + "</b>\n\n" + c[1].map(function (id) {
-            var p = PRESETS[id];
-            return p.name + ": vial " + p.item.price + " credits" + (p.vr ? ", VR program " + p.vr.price : "") + ((p.outfit || []).length ? ", outfit " + p.outfit.map(function (o) { return o.price; }).reduce(function (a, b2) { return a + b2; }, 0) : "") + ".";
-        }).join("\n"));
-        window.clearMenu();
-        c[1].forEach(function (id, j) {
-            if (j < 14) window.addButton(j, PRESETS[id].name, function () { kitShop(id, i, back); }, PRESETS[id].name, PRESETS[id].item.tooltip);
-        });
-        window.addButton(14, "Back", function () { catalogMenu(back); });
-    }
-    function kitShop(id, i, back) {
-        if (!ensureItems()) return;
-        window.showShop({ items: stockFor(id), shopkeeper: window.jade, shopReturn: function () { window.closeShop(); seriesMenu(i, back); } });
-    }
-    // Called by the .mod while Jade's menu is built: adds the Look-Alikes button.
-    function jadeButton(slot, back) {
-        catalogHooked = true;
-        if (!active() || !ensureItems() || !catalogSeries().length) return;
-        window.addButton(slot, "Look-Alikes", function () { catalogMenu(back); }, "Look-Alikes", "Jade's look-alike catalog: vials, VR imprint programs and outfits modeled on famous characters.");
     }
 
     // ---------------------------------------------------------------------------
-    // Appearance line (called by the .mod hook after the face paragraph)
+    // Appearance (tnEvents "appearance", after tnBodyTF's markings line)
     // ---------------------------------------------------------------------------
-    var AREA_NEEDS = {
-        muzzle: function (pc) { return P(function () { return pc.hasMuzzle(); }, false); },
-        "tail tip": function (pc) { return pc.tailCount > 0; }
-    };
     function appearanceLine(creature) {
         var pc = pcx();
         if (!pc || creature !== pc || !active()) return "";
-        var s = "", m = getMarkings();
-        var markable = pc.skinType === G("SKIN_TYPE_FUR") || pc.skinType === G("SKIN_TYPE_SCALES");
-        if (m && markable) {
-            var isScales = pc.skinType === G("SKIN_TYPE_SCALES");
-            var areas = (m.areas || []).filter(function (a) { return !AREA_NEEDS[a] || AREA_NEEDS[a](pc); }).map(function (a) {
-                return a === "tail tip" ? (pc.tailCount > 1 ? "the tips of your tails" : "the tip of your tail") : "your " + a;
-            });
-            if (areas.length) {
-                var base = isScales ? (pc.scaleColor || "scaly") + " scales" : pc.furColor + " fur";
-                s += " Your " + base + " gives way to " + m.color + " on " + listText(areas) + ".";
-            }
-        }
         var fin = finalId();
-        if (fin && PRESETS[fin]) return s + " " + PRESETS[fin].final.appearance;
-        var v = voiceOf(voiceId());
+        if (fin && PRESETS[fin]) return " " + PRESETS[fin].final.appearance;
+        var s = "", v = voiceOf(voiceId());
         if (v) {
             s += " " + line(v, "appearance");
             if (mindOn()) s += " Its hold on you feels " + domHint(dom()) + ".";
@@ -5961,32 +5461,9 @@
     }
 
     // ---------------------------------------------------------------------------
-    // Mod menu
+    // Mod menu (built with tnMenuKit: buttons only for actions, settings as checkboxes/dropdowns)
     // ---------------------------------------------------------------------------
     var lastNote = "";
-    // The TN menus pull every <button> out of a page into one row at the bottom, so buttons are
-    // only used for actions; settings are checkboxes and dropdowns that stay next to their labels.
-    // The page body is white-space:pre-line: build it without stray newlines.
-    function ensureStyle() {
-        if (document.getElementById("tnPresetStyle")) return;
-        var st = document.createElement("style");
-        st.id = "tnPresetStyle";
-        st.textContent = ".tnPS{max-width:640px;white-space:normal;}"
-            + ".tnPS h4{margin:1.1em 0 0.3em;font-size:1.05em;border-bottom:1px solid var(--paleColor,#53677B);padding-bottom:0.2em;}"
-            + ".tnPSStatus{margin:0.4em 0 0.6em;padding:0.4em 0.7em;border-left:0.2em solid var(--highlightColor,#8D31B0);}"
-            + ".tnPSNote{margin:0.2em 0 0.4em 1.9em;opacity:0.8;font-size:0.95em;}"
-            + ".tnPSRow{display:flex;align-items:center;gap:0.7em;margin:0.5em 0 0.1em;}"
-            + ".tnPSRow select{font-size:1em;padding:0.15em 0.3em;}"
-            + ".tnPSCheck{cursor:pointer;font-weight:bold;}"
-            + ".tnPSCheck input{appearance:none;-webkit-appearance:none;width:1.2em;height:1.2em;margin:0;flex:0 0 auto;border:0.12em solid var(--paleColor,#53677B)!important;border-radius:0.2em;background:var(--foregroundColorB,#2C3649)!important;}"
-            + ".tnPSCheck input:hover{border-color:var(--focusColor,#00F5EF)!important;}"
-            + ".tnPSCheck input:checked{background:var(--highlightColor,#8D31B0)!important;border-color:var(--focusColor,#00F5EF)!important;box-shadow:inset 0 0 0 0.22em var(--foregroundColorB,#2C3649);}"
-            + ".tnPSSub{margin-left:1.9em;}"
-            + ".tnPSSub.tnPSOff{opacity:0.45;pointer-events:none;}"
-            + ".tnPSActions{margin-top:1.1em;opacity:0.85;}";
-        document.head.appendChild(st);
-    }
-    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
     function statusHtml() {
         var f = flags();
         if (!f || !pcx()) return "Load a save to use the presets. Settings are saved in your save file.";
@@ -6001,32 +5478,23 @@
         }
         return l.join("<br>");
     }
-    function check(key, on, label, note) {
-        return '<label class="tnPSRow tnPSCheck"><input type="checkbox" data-tn-ps="' + key + '"' + (on ? " checked" : "") + "><span>" + label + "</span></label>"
-            + (note ? '<div class="tnPSNote">' + note + "</div>" : "");
-    }
-    function choose(key, label, list, cur, note) {
-        var h = '<div class="tnPSRow"><span>' + label + '</span><select data-tn-ps="' + key + '">';
-        list.forEach(function (x) { h += '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? " selected" : "") + ">" + x[1] + "</option>"; });
-        return h + "</select></div>" + (note ? '<div class="tnPSNote">' + note + "</div>" : "");
-    }
     function settingsHtml() {
-        var h = "<h4>Voice</h4>";
-        h += choose("rate", "How often it talks:", RATES.map(function (r) { return [r[1], r[0]]; }), rate(),
+        var h = MK.heading("Voice");
+        h += MK.choose("rate", "How often it talks:", RATES.map(function (r) { return [r[1], r[0]]; }), rate(),
             "Comments on vials, fights, sleep and flights.");
-        h += "<h4>Body</h4>";
-        h += check("assert", assertOn(), "Body follows the mind",
+        h += MK.heading("Body");
+        h += MK.check("assert", assertOn(), "Body follows the mind",
             "While a character's mind is in you (vial voice, VR program or final form), it reshapes your body toward its own form: one change each night you sleep, two once the mind meter is at 50+.");
-        h += "<h4>Mind layer</h4>";
-        h += check("mind", mindOn(), "Mind layer on",
+        h += MK.heading("Mind layer");
+        h += MK.check("mind", mindOn(), "Mind layer on",
             "Needs the voice. A meter rises while you sleep, drink vials and wear the outfit. Push Back and Send the Voice Away lower or clear it.");
-        h += '<div class="tnPSSub' + (mindOn() ? "" : " tnPSOff") + '" data-tn-ps-sub="1">';
-        h += check("night", nightOn(), "Night shifts", "From 25: some nights the character dresses you (75+) and, if Body follows the mind is off, finishes your look.");
-        h += check("locks", locksOn(), "Locks", "From 50: cruel choices are disabled. From 60: the outfit can't be taken off.");
-        h += choose("cap", "At 100:", CAPS, cap(), "Voice only: nothing more. Final form: you become the character, play goes on. Takeover: a bad end.");
-        h += check("warn", warnOn(), "Warn me first", "One last chance to hold on or purge before the end state.");
-        h += "</div><h4>Testing</h4>";
-        h += choose("pick", "Character:", Object.keys(PRESETS).map(function (id) { return [id, PRESETS[id].name]; }), testPick(),
+        h += MK.sub("mind", mindOn(),
+            MK.check("night", nightOn(), "Night shifts", "From 25: some nights the character dresses you (75+) and, if Body follows the mind is off, finishes your look.")
+            + MK.check("locks", locksOn(), "Locks", "From 50: cruel choices are disabled. From 60: the outfit can't be taken off.")
+            + MK.choose("cap", "At 100:", CAPS, cap(), "Voice only: nothing more. Final form: you become the character, play goes on. Takeover: a bad end.")
+            + MK.check("warn", warnOn(), "Warn me first", "One last chance to hold on or purge before the end state."));
+        h += MK.heading("Testing");
+        h += MK.choose("pick", "Character:", Object.keys(PRESETS).map(function (id) { return [id, PRESETS[id].name]; }), testPick(),
             "The Get vial / VR program / outfit buttons below give items for this character.");
         return h;
     }
@@ -6034,21 +5502,14 @@
     function testPick() { return PRESETS[pickedId] ? pickedId : (PRESETS[f0("TN_PRESET")] ? f0("TN_PRESET") : Object.keys(PRESETS)[0]); }
     var SETTING_FLAGS = { assert: "TN_PRESET_ASSERT", mind: "TN_PRESET_MIND", night: "TN_PRESET_NIGHT", locks: "TN_PRESET_LOCKS", warn: "TN_PRESET_WARN" };
     function bindSettings(root) {
-        if (!root || !root.querySelectorAll) return;
-        Array.prototype.forEach.call(root.querySelectorAll("[data-tn-ps]"), function (el) {
-            var key = el.getAttribute("data-tn-ps");
-            el.addEventListener("change", function () {
-                var f = flags();
-                if (!f) return;
-                if (key === "pick") { if (PRESETS[el.value]) pickedId = el.value; return; }
-                if (key === "rate") f.TN_PRESET_RATE = Number(el.value) || 0;
-                else if (key === "cap") { if (CAPS.some(function (x) { return x[0] === el.value; })) f.TN_PRESET_CAP = el.value; }
-                else if (SETTING_FLAGS[key]) f[SETTING_FLAGS[key]] = el.checked ? 1 : 0;
-                if (key === "mind") {
-                    var sub = root.querySelector("[data-tn-ps-sub]");
-                    if (sub) sub.className = "tnPSSub" + (el.checked ? "" : " tnPSOff");
-                }
-            });
+        MK.bind(root, function (key, value, el, r) {
+            var f = flags();
+            if (!f) return;
+            if (key === "pick") { if (PRESETS[value]) pickedId = value; return; }
+            if (key === "rate") f.TN_PRESET_RATE = Number(value) || 0;
+            else if (key === "cap") { if (CAPS.some(function (x) { return x[0] === value; })) f.TN_PRESET_CAP = value; }
+            else if (SETTING_FLAGS[key]) f[SETTING_FLAGS[key]] = value ? 1 : 0;
+            if (key === "mind") MK.setSub(r, "mind", !!value);
         });
     }
     function register() {
@@ -6061,10 +5522,10 @@
             supportsToggle: true,
             onEnabledChange: function () { return true; },
             getHtml: function () {
-                ensureStyle();
-                var html = '<div class="tnPS"><div class="tnPSStatus">' + statusHtml() + (lastNote ? "<br><i>" + esc(lastNote) + "</i>" : "") + "</div>";
-                if (flags() && pcx()) html += settingsHtml() + '<div class="tnPSActions">Actions (buttons below): get items for testing, revert your body, or deal with the voice.</div>';
-                html += "</div>";
+                MK.ensureStyle();
+                var inner = MK.status(statusHtml() + (lastNote ? "<br><i>" + MK.esc(lastNote) + "</i>" : ""));
+                if (flags() && pcx()) inner += settingsHtml() + MK.actions("Actions (buttons below): get items for testing, revert your body, or deal with the voice.");
+                var html = MK.page(inner);
                 // One set of test buttons for the character picked in the Testing dropdown (34 presets x 3 buttons would flood the button row).
                 html += '<button type="button" data-mod-act="give">Get vial</button><button type="button" data-mod-act="vr">Get VR program</button><button type="button" data-mod-act="outfit">Get outfit</button>';
                 if (hasSnapshot()) html += '<button type="button" data-mod-act="revert">Revert Body</button>';
@@ -6106,44 +5567,100 @@
         });
         return true;
     }
-    (function waitForModMenu(tries) {
-        if (register()) return;
-        if (window.tnModMenuActive === false && tries >= 6) return;
-        if (tries < 240) setTimeout(function () { waitForModMenu(tries + 1); }, 500);
-    })(0);
+    // Shown instead of the settings page when a library file is missing. Plain HTML: tnMenuKit
+    // may be the missing one.
+    function registerMissing(list) {
+        if (window.tnModMenuActive !== true || typeof window.registerModMenu !== "function") return false;
+        window.registerModMenu({
+            id: MOD_ID,
+            name: NAME,
+            author: "TN",
+            description: "Look-alike transformatives. Not running: library files are missing.",
+            supportsToggle: true,
+            onEnabledChange: function () { return true; },
+            getHtml: function () {
+                return "<div><b>Character Presets can't start: these library files are missing.</b><br>" + list.join("<br>") +
+                    "<br>Put them in the mods folder and list them in enabled.txt before TN_CharacterPresets_v3.3.js (see guides/MOD-LIBRARIES.md). Nothing else in this mod runs until then.</div>";
+            },
+            onBind: function () {},
+            onAct: function () { return true; }
+        });
+        return true;
+    }
+    function waitForModMenu(reg) {
+        (function tryReg(tries) {
+            if (reg()) return;
+            if (window.tnModMenuActive === false && tries >= 6) return;
+            if (tries < 240) setTimeout(function () { tryReg(tries + 1); }, 500);
+        })(0);
+    }
 
-    // Entry points for TN_CharacterPresets_v3.3.mod (each falls back to nothing on error).
-    window.tnPresetMarkings = function (creature) { return P(function () { return appearanceLine(creature); }, ""); };
-    window.tnPresetVoice = function (trigger) { return P(function () { return voiceLine(trigger); }, ""); };
-    window.tnPresetEvent = function (trigger, outFn) { P(function () { event(trigger, outFn); }); };
-    window.tnPresetSleep = function () { P(onSleep); };
-    window.tnPresetWake = function () { return P(onWake, false) === true; };
-    window.tnPresetShop = function (shopId, list) { P(function () { shop(shopId, list); }); };
-    window.tnPresetJade = function (slot, back) { P(function () { jadeButton(slot, back); }); };
-    window.tnPresetLock = function (slot, caption, fn) { return P(function () { return lockFor(slot, caption, fn); }, null); };
+    // ---------------------------------------------------------------------------
+    // Start-up: wait for the libraries, then wire everything through them.
+    // ---------------------------------------------------------------------------
+    var api = window.tnPresets = { presets: PRESETS, ready: false, missing: [] };
+    function init() {
+        Ev = window.tnEvents; MK = window.tnMenuKit; It = window.tnItems; BT = window.tnBodyTF; MI = window.tnMind;
+        BT.owner(OWNER, { snapshotFlag: "TN_PRESET_SNAPSHOT", markingsFlag: "TN_PRESET_MARKINGS", active: active });
+        mind = MI.register(OWNER, {
+            meter: { flag: "TN_PRESET_DOM", min: 0, max: 100, milestoneFlag: "TN_PRESET_MILESTONE" },
+            active: active,
+            enabled: mindOn,
+            isFinal: function () { return !!finalId(); },
+            card: function () { return voiceOf(voiceId() || finalId()); },
+            rate: rate,
+            highAt: 50,
+            locks: {
+                card: function () { return voiceOf(finalId() || voiceId()); },
+                when: function () { return locksOn() && (mindOn() || !!finalId()) && (!!finalId() || dom() >= 50); },
+                title: "Not You",
+                fallback: "That's not who you are."
+            }
+        });
+        Ev.on("appearance", function (creature) { return P(function () { return appearanceLine(creature); }, ""); }, { owner: MOD_ID, priority: 20 });
+        Ev.on("sleep", function () { P(onSleep); }, { owner: MOD_ID });
+        Ev.on("wake", function () { return P(onWake, false) === true; }, { owner: MOD_ID });
+        ["combatStart", "combatWin", "combatLoss", "fly"].forEach(function (t) {
+            Ev.on(t, function (outFn) { P(function () { event(t, outFn); }); }, { owner: MOD_ID });
+        });
+        setupCatalog();
+        // Register items at start-up so saves holding a vial or outfit load. Tries for about a minute.
+        (function registerItems(tries) {
+            if (ensureItems()) { dbg("items ready"); return; }
+            if (tries < 120) setTimeout(function () { registerItems(tries + 1); }, 500);
+        })(0);
+        waitForModMenu(register);
 
-    window.tnPresets = {
-        presets: PRESETS,
+        api.ready = true;
         // for testing from the console
-        _give: give,
-        _giveOutfit: giveOutfit,
-        _giveVR: giveVR,
-        _useVR: useVR,
-        _assert: function (id) { return assertBody(pcx(), id); },
-        _drink: drink,
-        _step: function (id) { return step(pcx(), PRESETS[id], PER_DOSE); },
-        _revert: revert,
-        _removeVoice: removeVoice,
-        _dom: function (v) { if (typeof v === "number") setDom(v); return dom(); },
-        _sleep: onSleep,
-        _wake: onWake,
-        _warn: warnScene,
-        _final: becomeFinal,
-        _takeover: function (id) { takeover(id, 0); },
-        _undoFinal: undoFinal,
-        _lock: lockFor,
-        _equip: function (id) { return equipOutfit(pcx(), id); },
-        _items: function () { ensureItems(); return { vials: items, outfits: outfits, vr: vrItems }; }
-    };
-    dbg("loaded");
+        api._give = give;
+        api._giveOutfit = giveOutfit;
+        api._giveVR = giveVR;
+        api._useVR = useVR;
+        api._assert = function (id) { return assertBody(pcx(), id); };
+        api._drink = drink;
+        api._step = function (id) { return step(pcx(), PRESETS[id], PER_DOSE); };
+        api._revert = revert;
+        api._removeVoice = removeVoice;
+        api._dom = function (v) { if (typeof v === "number") setDom(v); return dom(); };
+        api._sleep = onSleep;
+        api._wake = onWake;
+        api._warn = warnScene;
+        api._final = becomeFinal;
+        api._takeover = function (id) { takeover(id, 0); };
+        api._undoFinal = undoFinal;
+        api._lock = function (slot, caption, fn) { return mind.lockFor(slot, caption, fn); };
+        api._equip = function (id) { return equipOutfit(pcx(), id); };
+        api._items = function () { ensureItems(); return { vials: items, outfits: outfits, vr: vrItems }; };
+        dbg("loaded");
+    }
+    (function waitForLibraries(tries) {
+        var missing = missingDeps();
+        if (!missing.length) { init(); return; }
+        if (tries < 60) { setTimeout(function () { waitForLibraries(tries + 1); }, 500); return; }
+        api.missing = missing;
+        try { console.warn("[TN] Character Presets: missing " + missing.join(", ")); } catch (e) {}
+        dbg("missing libraries: " + missing.join(", "));
+        waitForModMenu(function () { return registerMissing(missing); });
+    })(0);
 })();
